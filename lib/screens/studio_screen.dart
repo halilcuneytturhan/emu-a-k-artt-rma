@@ -808,10 +808,7 @@ class _StudioScreenState extends State<StudioScreen>
                 ),
               ),
               ListenableBuilder(
-                listenable: Listenable.merge([
-                  canvasSurface,
-                  ?palette,
-                ]),
+                listenable: Listenable.merge([canvasSurface, ?palette]),
                 builder: (_, _) => BrushPreview(
                   color: _brushColor,
                   load: brush.load,
@@ -1199,10 +1196,7 @@ class _StudioScreenState extends State<StudioScreen>
           if (compact) const Spacer() else Expanded(child: _sizeSlider()),
           // fırça boyayı aldıkça/harcadıkça anlık güncellenir
           ListenableBuilder(
-            listenable: Listenable.merge([
-              canvasSurface,
-              ?palette,
-            ]),
+            listenable: Listenable.merge([canvasSurface, ?palette]),
             builder: (_, _) => BrushPreview(
               color: _brushColor,
               load: brush.load,

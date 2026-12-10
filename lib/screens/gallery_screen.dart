@@ -227,8 +227,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
             flexibleSpace: FlexibleSpaceBar(
               background: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(40, 14, 40, 14),
+                  padding: MediaQuery.sizeOf(context).shortestSide >= 600
+                      ? const EdgeInsets.fromLTRB(16, 14, 16, 14)
+                      : const EdgeInsets.fromLTRB(40, 14, 40, 14),
                   child: Image.asset(
+                    // tablette logo sol üstte
+                    alignment: MediaQuery.sizeOf(context).shortestSide >= 600
+                        ? Alignment.centerLeft
+                        : Alignment.center,
                     'assets/brand/wordmark.png',
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.medium,
