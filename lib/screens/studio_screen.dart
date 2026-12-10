@@ -431,7 +431,7 @@ class _StudioScreenState extends State<StudioScreen>
                                     c.maxHeight *
                                     (MediaQuery.sizeOf(context).shortestSide >=
                                             600
-                                        ? 0.47
+                                        ? 0.38
                                         : 0.55),
                                 child: _studio(),
                               ),
