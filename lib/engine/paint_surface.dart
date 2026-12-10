@@ -227,7 +227,9 @@ class PaintSurface extends ChangeNotifier {
   /// Yeni bir vuruş başlıyor: bundan sonraki değişiklikler tek adımda geri alınır.
   void pushUndo() {
     // hiçbir şeye dokunmamış (boş) adımı tekrar kullan
-    if (_frame != null && _frame!.isEmpty && _undo.isNotEmpty &&
+    if (_frame != null &&
+        _frame!.isEmpty &&
+        _undo.isNotEmpty &&
         identical(_undo.last, _frame)) {
       return;
     }

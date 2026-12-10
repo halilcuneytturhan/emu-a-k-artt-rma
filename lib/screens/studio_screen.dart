@@ -697,7 +697,35 @@ class _StudioScreenState extends State<StudioScreen>
     );
   }
 
+  /// Fırça boyutu kaydırıcısı (dikey ya da yatay).
+  Widget _sizeSlider({bool vertical = true}) {
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        activeTrackColor: Wood.accent,
+        inactiveTrackColor: Colors.black38,
+        thumbColor: Wood.cream,
+        overlayColor: Wood.accent.withValues(alpha: 0.2),
+        trackHeight: vertical ? 6 : 5,
+      ),
+      child: Slider(
+        min: 3,
+        max: 50,
+        value: brush.size,
+        onChangeStart: (_) => setState(() => _sizing = true),
+        onChangeEnd: (_) => setState(() => _sizing = false),
+        onChanged: (v) => setState(() => brush.size = v),
+      ),
+    );
+    return vertical ? RotatedBox(quarterTurns: 3, child: slider) : slider;
+  }
+
   Widget _studio() {
+    return LayoutBuilder(
+      builder: (context, c) => _studioBody(compact: c.maxHeight < 440),
+    );
+  }
+
+  Widget _studioBody({required bool compact}) {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
@@ -734,11 +762,29 @@ class _StudioScreenState extends State<StudioScreen>
                   child: KeyedSubtree(key: _kPalette, child: _palette()),
                 ),
                 const SizedBox(width: 10),
-                KeyedSubtree(key: _kSide, child: _side()),
+                KeyedSubtree(
+                  key: _kSide,
+                  child: _side(compact: compact),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          // alçak ekranda (telefon yatay) boyut kaydırıcısı yatay durur
+          if (compact)
+            Row(
+              children: [
+                const Icon(Icons.circle, size: 8, color: Wood.cream),
+                Expanded(
+                  child: SizedBox(
+                    height: 32,
+                    child: _sizeSlider(vertical: false),
+                  ),
+                ),
+                const Icon(Icons.circle, size: 18, color: Wood.cream),
+              ],
+            )
+          else
+            const SizedBox(height: 10),
           KeyedSubtree(key: _kTools, child: _tools()),
         ],
       ),
@@ -947,7 +993,7 @@ class _StudioScreenState extends State<StudioScreen>
     );
   }
 
-  Widget _side() {
+  Widget _side({bool compact = false}) {
     return SizedBox(
       width: 64,
       child: Column(
@@ -976,28 +1022,7 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           ),
-          Expanded(
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: Wood.accent,
-                  inactiveTrackColor: Colors.black38,
-                  thumbColor: Wood.cream,
-                  overlayColor: Wood.accent.withValues(alpha: 0.2),
-                  trackHeight: 6,
-                ),
-                child: Slider(
-                  min: 3,
-                  max: 50,
-                  value: brush.size,
-                  onChangeStart: (_) => setState(() => _sizing = true),
-                  onChangeEnd: (_) => setState(() => _sizing = false),
-                  onChanged: (v) => setState(() => brush.size = v),
-                ),
-              ),
-            ),
-          ),
+          if (compact) const Spacer() else Expanded(child: _sizeSlider()),
           // fırça boyayı aldıkça/harcadıkça anlık güncellenir
           ListenableBuilder(
             listenable: Listenable.merge([
