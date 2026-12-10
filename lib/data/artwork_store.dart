@@ -40,6 +40,25 @@ class ArtworkStore extends ChangeNotifier {
     return items;
   }
 
+  /// Paleti resimle birlikte saklar (kaldığın karışımlar kaybolmasın).
+  Future<void> savePalette(String id, PaintSurface p) async {
+    final d = await dir;
+    final data = await compute(PaintSurface.encode, p.snapshot());
+    await File('${d.path}/$id.palette').writeAsBytes(data, flush: true);
+    p.dirty = false;
+  }
+
+  /// Kayıtlı paleti, boyutu aynıysa geri yükler.
+  Future<bool> loadPalette(String id, PaintSurface p) async {
+    final d = await dir;
+    final f = File('${d.path}/$id.palette');
+    if (!f.existsSync()) return false;
+    final res = await compute(_decode, (await f.readAsBytes(), p.w, p.h));
+    if (res == null) return false;
+    p.restore(res.$1, res.$2);
+    return true;
+  }
+
   Future<void> save(String id, PaintSurface s) async {
     final d = await dir;
     final png = await s.toPng();
@@ -63,7 +82,7 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     final d = await dir;
-    for (final ext in ['paint', 'png']) {
+    for (final ext in ['paint', 'png', 'palette']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.delete();
     }
@@ -73,7 +92,7 @@ class ArtworkStore extends ChangeNotifier {
   Future<String> duplicate(String id) async {
     final d = await dir;
     final nid = newId();
-    for (final ext in ['paint', 'png']) {
+    for (final ext in ['paint', 'png', 'palette']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.copy('${d.path}/$nid.$ext');
     }

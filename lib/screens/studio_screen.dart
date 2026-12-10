@@ -55,6 +55,7 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   late final String id = widget.artworkId ?? widget.store.newId();
   bool _loading = true;
   bool _saving = false;
+  bool _canvasSaved = false;
   bool _ragAnim = false;
   Timer? _autosave;
   int? _lastTube;
@@ -87,10 +88,17 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
 
   Future<void> _saveNow() async {
     _autosave?.cancel();
-    if (!canvasSurface.dirty || _saving) return;
+    final p = palette;
+    final paletteDirty = p != null && p.dirty;
+    if ((!canvasSurface.dirty && !paletteDirty) || _saving) return;
     _saving = true;
     try {
-      await widget.store.save(id, canvasSurface);
+      // boş resim galeriye düşmesin: tuvale hiç dokunulmadıysa kaydetme
+      if (canvasSurface.dirty || widget.artworkId != null || _canvasSaved) {
+        await widget.store.save(id, canvasSurface);
+        _canvasSaved = true;
+      }
+      if (p != null && p.dirty) await widget.store.savePalette(id, p);
     } finally {
       _saving = false;
     }
@@ -420,7 +428,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
           _squeeze(np, i);
         }
         np.commit();
+        np.dirty = false;
         palette = np;
+        if (widget.artworkId != null) {
+          widget.store.loadPalette(id, np);
+        }
       }
       return Container(
         key: const Key('palette'),
@@ -435,7 +447,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
             child: SurfaceView(
               surface: palette!,
               brush: brush,
-              onStrokeEnd: () => setState(() {}),
+              onStrokeStart: () => palette!.dirty = true,
+              onStrokeEnd: () {
+                _scheduleSave();
+                setState(() {});
+              },
             ),
           ),
         ),
@@ -486,7 +502,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
               ),
             ),
           ),
-          BrushPreview(color: _brushColor, load: brush.load, size: brush.size),
+          // fırça boyayı aldıkça/harcadıkça anlık güncellenir
+          ListenableBuilder(
+            listenable: Listenable.merge([canvasSurface, if (palette != null) palette!]),
+            builder: (_, _) => BrushPreview(color: _brushColor, load: brush.load, size: brush.size),
+          ),
         ],
       ),
     );

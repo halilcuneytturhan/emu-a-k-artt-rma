@@ -378,6 +378,7 @@ class PaintSurface extends ChangeNotifier {
     final wob = List.generate(n, (_) => 0.82 + rnd.nextDouble() * 0.3);
     final spin = rnd.nextDouble() * math.pi * 2;
     // tüpten sıkılan boyanın kıvrılan ucu
+    dirty = true;
     final tipX = cx + (rnd.nextDouble() - 0.5) * r * 0.5, tipY = cy - r * 0.15;
     final ext = r * 1.3;
     final x0 = math.max(0, (cx - ext).floor()), x1 = math.min(w - 1, (cx + ext).ceil());
