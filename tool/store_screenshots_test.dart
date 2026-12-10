@@ -135,8 +135,13 @@ void paintPaletteMixes(PaintSurface p) {
 }
 
 class DemoStore extends ArtworkStore {
-  DemoStore(this.items);
+  DemoStore(this.items, {this.tour = false});
   final List<Artwork> items;
+  final bool tour; // tanıtım gösterilsin mi
+  @override
+  Future<bool> tourSeen() async => !tour;
+  @override
+  Future<void> markTourSeen() async {}
   @override
   Future<List<Artwork>> list() async => items;
   @override
@@ -235,6 +240,22 @@ void main() {
         await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
       });
       await shot(t, '${dev.$1}_4_yeni_resim', dev.$3);
+    });
+
+    testWidgets('${dev.$1} tanıtım', (t) async {
+      t.view.physicalSize = dev.$2;
+      t.view.devicePixelRatio = dev.$3;
+      final store = DemoStore([], tour: true);
+      await t.pumpWidget(RepaintBoundary(
+        key: const Key('root'),
+        child: EmuPaintApp(store: store, home: StudioScreen(store: store)),
+      ));
+      await t.runAsync(() async {
+        await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
+      });
+      await shot(t, '${dev.$1}_5_tanitim_1', dev.$3);
+      await t.tap(find.text('İleri'));
+      await shot(t, '${dev.$1}_6_tanitim_2', dev.$3);
     });
 
     for (final k in [0, 1]) {

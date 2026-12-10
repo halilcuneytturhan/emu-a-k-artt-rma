@@ -9,6 +9,7 @@ iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygul
 - Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, parmak
 - Su kavanozu: fırçayı batırınca boya incelir, saydamlaşır ve daha kolay karışır
 - Fırça boyutu (seçerken tuvalde önizleme), bezle fırça temizleme, kalem basıncı desteği
+- İlk girişte 5 adımlık tanıtım (menüdeki "Nasıl kullanılır?" ile tekrar açılır)
 - Renk damlalığı: tuvalde ya da palette basılı tutunca o renk fırçaya alınır
 - Galeri: resimler (paletle birlikte) cihazda saklanır, otomatik kaydedilir, açılıp devam edilir, kopyalanır, silinir
 - Geri al / ileri al, iki parmakla yakınlaştırma ve kaydırma (iki parmakla dokununca sıfırlanır)

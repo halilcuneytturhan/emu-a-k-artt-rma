@@ -566,13 +566,17 @@ class Sponge extends StatelessWidget {
   final Size size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: size, painter: _SpongePainter());
+  Widget build(BuildContext context) =>
+      CustomPaint(size: size, painter: _SpongePainter());
 }
 
 class _SpongePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    final r = RRect.fromRectAndRadius(Rect.fromLTWH(2, 4, s.width - 4, s.height - 8), const Radius.circular(9));
+    final r = RRect.fromRectAndRadius(
+      Rect.fromLTWH(2, 4, s.width - 4, s.height - 8),
+      const Radius.circular(9),
+    );
     canvas.drawRRect(
       r.shift(const Offset(0, 3)),
       Paint()
@@ -580,7 +584,10 @@ class _SpongePainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
     );
     // yan yüz (kalınlık)
-    canvas.drawRRect(r.shift(const Offset(0, 3)), Paint()..color = const Color(0xFFB98A2E));
+    canvas.drawRRect(
+      r.shift(const Offset(0, 3)),
+      Paint()..color = const Color(0xFFB98A2E),
+    );
     // üst yüz
     canvas.drawRRect(
       r,
@@ -593,10 +600,21 @@ class _SpongePainter extends CustomPainter {
     );
     // gözenekler
     final rnd = math.Random(5);
-    final pore = Paint()..color = const Color(0xFFB8862A).withValues(alpha: 0.55);
+    final pore = Paint()
+      ..color = const Color(0xFFB8862A).withValues(alpha: 0.55);
     for (var i = 0; i < 26; i++) {
-      final p = Offset(r.left + 6 + rnd.nextDouble() * (r.width - 12), r.top + 5 + rnd.nextDouble() * (r.height - 10));
-      canvas.drawOval(Rect.fromCenter(center: p, width: 1.6 + rnd.nextDouble() * 2.6, height: 1.4 + rnd.nextDouble() * 2), pore);
+      final p = Offset(
+        r.left + 6 + rnd.nextDouble() * (r.width - 12),
+        r.top + 5 + rnd.nextDouble() * (r.height - 10),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: p,
+          width: 1.6 + rnd.nextDouble() * 2.6,
+          height: 1.4 + rnd.nextDouble() * 2,
+        ),
+        pore,
+      );
     }
     // üstteki boya lekesi: temizlik izi
     canvas.drawOval(

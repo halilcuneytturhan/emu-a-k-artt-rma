@@ -26,6 +26,14 @@ class ArtworkStore extends ChangeNotifier {
     return _dir = d;
   }
 
+  /// Tanıtım bir kez gösterildi mi?
+  Future<bool> tourSeen() async =>
+      File('${(await dir).parent.path}/tour_seen').existsSync();
+
+  Future<void> markTourSeen() async {
+    await File('${(await dir).parent.path}/tour_seen').writeAsString('1');
+  }
+
   String newId() => DateTime.now().millisecondsSinceEpoch.toString();
 
   Future<List<Artwork>> list() async {
