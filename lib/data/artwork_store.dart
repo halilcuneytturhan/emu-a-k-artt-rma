@@ -5,12 +5,34 @@ import 'package:path_provider/path_provider.dart';
 
 import '../engine/paint_surface.dart';
 
+/// Tuval şekli ve çözünürlüğü.
+class CanvasFormat {
+  const CanvasFormat(this.name, this.w, this.h);
+  final String name;
+  final int w, h;
+  double get aspect => w / h;
+
+  static const landscape = CanvasFormat('Yatay', 1600, 1200);
+  static const portrait = CanvasFormat('Dikey', 1200, 1600);
+  static const square = CanvasFormat('Kare', 1400, 1400);
+  static const all = [portrait, landscape, square];
+
+  /// Eski sürümde kaydedilmiş resimler.
+  static const legacy = CanvasFormat('Yatay', 1024, 768);
+}
+
 /// Galerideki bir resim.
 class Artwork {
-  Artwork(this.id, this.thumb, this.modified);
+  Artwork(
+    this.id,
+    this.thumb,
+    this.modified, [
+    this.format = CanvasFormat.landscape,
+  ]);
   final String id;
   final File thumb;
   final DateTime modified;
+  final CanvasFormat format;
 }
 
 /// Resimleri cihazda saklar: her resim için ıslak boya durumu (.paint)
@@ -42,10 +64,22 @@ class ArtworkStore extends ChangeNotifier {
     for (final f in d.listSync().whereType<File>()) {
       if (!f.path.endsWith('.png')) continue;
       final id = f.uri.pathSegments.last.replaceAll('.png', '');
-      items.add(Artwork(id, f, f.statSync().modified));
+      items.add(Artwork(id, f, f.statSync().modified, _formatOf(d, id)));
     }
     items.sort((a, b) => b.modified.compareTo(a.modified));
     return items;
+  }
+
+  /// Resmin boyutu: yanındaki .size dosyasından; yoksa eski sürüm boyutu.
+  CanvasFormat _formatOf(Directory d, String id) {
+    final f = File('${d.path}/$id.size');
+    if (!f.existsSync()) return CanvasFormat.legacy;
+    final p = f.readAsStringSync().split('x');
+    final w = int.tryParse(p.first) ?? 1024, h = int.tryParse(p.last) ?? 768;
+    for (final c in CanvasFormat.all) {
+      if (c.w == w && c.h == h) return c;
+    }
+    return CanvasFormat('Özel', w, h);
   }
 
   /// Paleti resimle birlikte saklar (kaldığın karışımlar kaybolmasın).
@@ -72,6 +106,7 @@ class ArtworkStore extends ChangeNotifier {
     final png = await s.toPng();
     final data = await compute(PaintSurface.encode, s.snapshot());
     await File('${d.path}/$id.paint').writeAsBytes(data, flush: true);
+    await File('${d.path}/$id.size').writeAsString('${s.w}x${s.h}');
     await File('${d.path}/$id.png').writeAsBytes(png, flush: true);
     s.dirty = false;
     notifyListeners();
@@ -90,7 +125,7 @@ class ArtworkStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     final d = await dir;
-    for (final ext in ['paint', 'png', 'palette']) {
+    for (final ext in ['paint', 'png', 'palette', 'size']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.delete();
     }
@@ -100,7 +135,7 @@ class ArtworkStore extends ChangeNotifier {
   Future<String> duplicate(String id) async {
     final d = await dir;
     final nid = newId();
-    for (final ext in ['paint', 'png', 'palette']) {
+    for (final ext in ['paint', 'png', 'palette', 'size']) {
       final f = File('${d.path}/$id.$ext');
       if (f.existsSync()) await f.copy('${d.path}/$nid.$ext');
     }

@@ -42,9 +42,15 @@ const tubes = [
 ];
 
 class StudioScreen extends StatefulWidget {
-  const StudioScreen({super.key, required this.store, this.artworkId});
+  const StudioScreen({
+    super.key,
+    required this.store,
+    this.artworkId,
+    this.format = CanvasFormat.portrait,
+  });
   final ArtworkStore store;
   final String? artworkId;
+  final CanvasFormat format;
 
   @override
   State<StudioScreen> createState() => _StudioScreenState();
@@ -53,7 +59,11 @@ class StudioScreen extends StatefulWidget {
 class _StudioScreenState extends State<StudioScreen>
     with WidgetsBindingObserver {
   final brush = Brush()..wipe();
-  final canvasSurface = PaintSurface(1024, 768, kind: SurfaceKind.linen);
+  late final canvasSurface = PaintSurface(
+    widget.format.w,
+    widget.format.h,
+    kind: SurfaceKind.linen,
+  );
   PaintSurface? palette;
   late final String id = widget.artworkId ?? widget.store.newId();
   bool _loading = true;
@@ -67,6 +77,8 @@ class _StudioScreenState extends State<StudioScreen>
   final _kSide = GlobalKey(),
       _kTools = GlobalKey(); // boyut kaydırıcısı oynatılıyor
   bool _ragAnim = false;
+  bool _focus = false; // odak modu: palet şerite iner, tuval büyür
+  final List<Float32List> _recent = []; // son karışımlar
   Timer? _autosave;
   int? _lastTube;
 
@@ -83,7 +95,11 @@ class _StudioScreenState extends State<StudioScreen>
     }
     if (mounted) setState(() => _loading = false);
     // ilk kullanımda tanıtımı göster
-    if (!await widget.store.tourSeen() && mounted) setState(() => _tour = true);
+    if (!await widget.store.tourSeen() && mounted)
+      setState(() {
+        _focus = false;
+        _tour = true;
+      });
   }
 
   @override
@@ -161,7 +177,41 @@ class _StudioScreenState extends State<StudioScreen>
     setState(() => _dips++);
   }
 
+  /// Fırçadaki rengi "son karışımlar"a ekle (aynısı varsa başa taşı).
+  void _remember() {
+    if (brush.load < 0.1) return;
+    final c = Float32List.fromList(brush.color);
+    _recent.removeWhere(
+      (o) =>
+          (o[0] - c[0]).abs() + (o[1] - c[1]).abs() + (o[2] - c[2]).abs() <
+          0.12,
+    );
+    for (final t in tubes) {
+      final a = t.absorbance;
+      if ((a[0] - c[0]).abs() + (a[1] - c[1]).abs() + (a[2] - c[2]).abs() <
+          0.12) {
+        return; // saf tüp rengi karışım sayılmaz
+      }
+    }
+    _recent.insert(0, c);
+    if (_recent.length > 6) _recent.removeLast();
+  }
+
+  Color _rgb(Float32List c) => Color.fromARGB(
+    255,
+    (math.exp(-c[0]) * 255).round(),
+    (math.exp(-c[1]) * 255).round(),
+    (math.exp(-c[2]) * 255).round(),
+  );
+
+  void _setFocus(bool v) {
+    if (v == _focus) return;
+    HapticFeedback.lightImpact();
+    setState(() => _focus = v);
+  }
+
   void _picked() {
+    _remember();
     HapticFeedback.mediumImpact();
     setState(() => _lastTube = null);
   }
@@ -312,7 +362,10 @@ class _StudioScreenState extends State<StudioScreen>
           ),
         );
       case 'help':
-        setState(() => _tour = true);
+        setState(() {
+          _focus = false;
+          _tour = true;
+        });
       case 'clear':
         await _clearCanvas();
     }
@@ -331,7 +384,8 @@ class _StudioScreenState extends State<StudioScreen>
               child: LayoutBuilder(
                 builder: (context, c) {
                   final wide =
-                      c.maxWidth > c.maxHeight * 1.05 && c.maxWidth >= 700;
+                      c.maxWidth > c.maxHeight * 1.05 && c.maxWidth >= 560;
+                  final canvas = KeyedSubtree(key: _kCanvas, child: _easel());
                   if (wide) {
                     return Column(
                       children: [
@@ -339,17 +393,18 @@ class _StudioScreenState extends State<StudioScreen>
                         Expanded(
                           child: Row(
                             children: [
-                              Expanded(
-                                child: Center(
-                                  child: KeyedSubtree(
-                                    key: _kCanvas,
-                                    child: _easel(),
-                                  ),
+                              Expanded(child: canvas),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
+                                child: SizedBox(
+                                  width: _focus
+                                      ? 132
+                                      : math.min(420, c.maxWidth * 0.42),
+                                  child: _focus
+                                      ? _strip(vertical: true)
+                                      : _studio(),
                                 ),
-                              ),
-                              SizedBox(
-                                width: math.min(420, c.maxWidth * 0.4),
-                                child: _studio(),
                               ),
                             ],
                           ),
@@ -360,8 +415,18 @@ class _StudioScreenState extends State<StudioScreen>
                   return Column(
                     children: [
                       _topBar(),
-                      KeyedSubtree(key: _kCanvas, child: _easel()),
-                      Expanded(child: _studio()),
+                      Expanded(child: canvas),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child: _focus
+                            ? _strip()
+                            : SizedBox(
+                                height: c.maxHeight * 0.55,
+                                child: _studio(),
+                              ),
+                      ),
                     ],
                   );
                 },
@@ -509,104 +574,133 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Widget _easel() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(6),
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black54,
-                  blurRadius: 20,
-                  offset: Offset(0, 8),
+    const pad = 6.0, ledge = 8.0;
+    return LayoutBuilder(
+      builder: (context, c) {
+        // tuvali biçimine göre mevcut alana sığdır
+        final aw = c.maxWidth - 20 - pad * 2;
+        final ah = c.maxHeight - 8 - pad * 2 - ledge;
+        var w = aw, h = aw / widget.format.aspect;
+        if (h > ah) {
+          h = ah;
+          w = ah * widget.format.aspect;
+        }
+        if (w < 40 || h < 40) return const SizedBox();
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(pad),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black54,
+                      blurRadius: 18,
+                      offset: Offset(0, 8),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
-              child: _loading
-                  ? const ColoredBox(
-                      color: Color(0xFFF2EEE4),
-                      child: Center(
-                        child: CircularProgressIndicator(color: Wood.accent),
-                      ),
-                    )
-                  : Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        SurfaceView(
-                          surface: canvasSurface,
-                          brush: brush,
-                          zoomable: true,
-                          onPick: _picked,
-                          onStrokeStart: canvasSurface.pushUndo,
-                          onStrokeEnd: () {
-                            _scheduleSave();
-                            setState(() {});
-                          },
-                        ),
-                        // boyut seçilirken fırçanın gerçek izini göster
-                        IgnorePointer(
+                child: SizedBox(
+                  width: w,
+                  height: h,
+
+                  child: _loading
+                      ? const ColoredBox(
+                          color: Color(0xFFF2EEE4),
                           child: Center(
-                            child: AnimatedOpacity(
-                              opacity: _sizing ? 1 : 0,
-                              duration: const Duration(milliseconds: 150),
-                              child: Container(
-                                width: brush.size * 2,
-                                height: brush.size * 2,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _brushColor.withValues(
-                                    alpha: brush.load > 0.02 ? 0.55 : 0,
-                                  ),
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black38,
-                                      blurRadius: 6,
+                            child: CircularProgressIndicator(
+                              color: Wood.accent,
+                            ),
+                          ),
+                        )
+                      : Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            SurfaceView(
+                              surface: canvasSurface,
+                              brush: brush,
+                              zoomable: true,
+                              onPick: _picked,
+                              onStrokeStart: canvasSurface.pushUndo,
+                              onStrokeEnd: () {
+                                _scheduleSave();
+                                setState(() {});
+                              },
+                            ),
+                            // odak modu düğmesi
+                            Positioned(
+                              right: 8,
+                              bottom: 8,
+                              child: _FocusButton(
+                                focus: _focus,
+                                onTap: () => _setFocus(!_focus),
+                              ),
+                            ),
+                            // boyut seçilirken fırçanın gerçek izini göster
+                            IgnorePointer(
+                              child: Center(
+                                child: AnimatedOpacity(
+                                  opacity: _sizing ? 1 : 0,
+                                  duration: const Duration(milliseconds: 150),
+                                  child: Container(
+                                    width: brush.size * 2,
+                                    height: brush.size * 2,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: _brushColor.withValues(
+                                        alpha: brush.load > 0.02 ? 0.55 : 0,
+                                      ),
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black38,
+                                          blurRadius: 6,
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-            ),
-          ),
-          Container(
-            height: 14,
-            decoration: const BoxDecoration(
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(6)),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFFB07A43), Color(0xFF7C4F26)],
+                ),
               ),
-            ),
+              Container(
+                width: w + pad * 2,
+                height: ledge,
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(5),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFB07A43), Color(0xFF7C4F26)],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   Widget _studio() {
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
         gradient: LinearGradient(
@@ -617,6 +711,7 @@ class _StudioScreenState extends State<StudioScreen>
       ),
       child: Column(
         children: [
+          _Handle(onDown: () => _setFocus(true), down: true),
           Row(
             key: _kTubes,
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -646,6 +741,135 @@ class _StudioScreenState extends State<StudioScreen>
           const SizedBox(height: 10),
           KeyedSubtree(key: _kTools, child: _tools()),
         ],
+      ),
+    );
+  }
+
+  /// Odak modunda tuvalin altında (yatayda yanında) kalan ince şerit.
+  Widget _strip({bool vertical = false}) {
+    final swatches = <Widget>[
+      for (final c in _recent)
+        _Swatch(
+          color: _rgb(c),
+          ring: true,
+          onTap: () {
+            brush.loadPaint(c);
+            HapticFeedback.selectionClick();
+            setState(() => _lastTube = null);
+          },
+        ),
+      for (var i = 0; i < tubes.length; i++)
+        _Swatch(
+          color: tubes[i].color,
+          selected: _lastTube == i,
+          onTap: () {
+            brush.loadPaint(tubes[i].absorbance);
+            HapticFeedback.selectionClick();
+            setState(() => _lastTube = i);
+          },
+        ),
+    ];
+    final preview = ListenableBuilder(
+      listenable: canvasSurface,
+      builder: (_, _) => GestureDetector(
+        onTap: _wipe,
+        child: BrushPreview(
+          color: _brushColor,
+          load: brush.load,
+          size: brush.size,
+        ),
+      ),
+    );
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        activeTrackColor: Wood.accent,
+        inactiveTrackColor: Colors.black38,
+        thumbColor: Wood.cream,
+        overlayColor: Wood.accent.withValues(alpha: 0.2),
+        trackHeight: 5,
+      ),
+      child: Slider(
+        min: 3,
+        max: 50,
+        value: brush.size,
+        onChangeStart: (_) => setState(() => _sizing = true),
+        onChangeEnd: (_) => setState(() => _sizing = false),
+        onChanged: (v) => setState(() => brush.size = v),
+      ),
+    );
+    final deco = BoxDecoration(
+      borderRadius: vertical
+          ? const BorderRadius.horizontal(left: Radius.circular(18))
+          : const BorderRadius.vertical(top: Radius.circular(18)),
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF55301A), Color(0xFF3A1D0F)],
+      ),
+    );
+    if (vertical) {
+      return Container(
+        decoration: deco,
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+        child: Column(
+          children: [
+            _Handle(onDown: () => _setFocus(false), down: false),
+            preview,
+            const SizedBox(height: 6),
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 3,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                children: swatches,
+              ),
+            ),
+            SizedBox(
+              height: 120,
+              child: RotatedBox(quarterTurns: 3, child: slider),
+            ),
+            for (final t in Tool.values)
+              _MiniTool(
+                tool: t,
+                selected: brush.tool == t,
+                onTap: () => setState(() => brush.tool = t),
+              ),
+          ],
+        ),
+      );
+    }
+    return GestureDetector(
+      onVerticalDragEnd: (d) {
+        if ((d.primaryVelocity ?? 0) < -100) _setFocus(false);
+      },
+      child: Container(
+        decoration: deco,
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _Handle(onDown: () => _setFocus(false), down: false),
+            Row(
+              children: [
+                preview,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 34,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: swatches.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) => swatches[i],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 34, child: slider),
+            _tools(),
+          ],
+        ),
       ),
     );
   }
@@ -695,6 +919,7 @@ class _StudioScreenState extends State<StudioScreen>
                       onPick: _picked,
                       onStrokeStart: () => palette!.dirty = true,
                       onStrokeEnd: () {
+                        _remember();
                         _scheduleSave();
                         setState(() {});
                       },
@@ -890,6 +1115,150 @@ class _StudioScreenState extends State<StudioScreen>
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tuvalin köşesindeki odak modu düğmesi.
+class _FocusButton extends StatelessWidget {
+  const _FocusButton({required this.focus, required this.onTap});
+  final bool focus;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: focus ? 'Paleti göster' : 'Odak modu',
+      child: Semantics(
+        button: true,
+        label: focus ? 'Paleti göster' : 'Odak modu: tuvali büyüt',
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.38),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white24),
+            ),
+            child: Icon(
+              focus
+                  ? Icons.close_fullscreen_rounded
+                  : Icons.open_in_full_rounded,
+              size: 18,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Paneli açıp kapatan tutamaç (dokun ya da kaydır).
+class _Handle extends StatelessWidget {
+  const _Handle({required this.onDown, required this.down});
+  final VoidCallback onDown;
+  final bool down; // true: aşağı kaydırınca kapanır
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: down ? 'Paleti gizle' : 'Paleti göster',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onDown,
+        onVerticalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (down ? v > 100 : v < -100) onDown();
+        },
+        child: SizedBox(
+          height: 18,
+          width: double.infinity,
+          child: Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Şeritteki yuvarlak renk.
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.onTap,
+    this.selected = false,
+    this.ring = false,
+  });
+  final Color color;
+  final VoidCallback onTap;
+  final bool selected, ring;
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          border: Border.all(
+            color: selected
+                ? Wood.accent
+                : ring
+                ? Colors.white70
+                : Colors.black45,
+            width: selected ? 3 : (ring ? 2 : 1),
+          ),
+          gradient: RadialGradient(
+            center: const Alignment(-0.4, -0.5),
+            colors: [Color.lerp(color, Colors.white, 0.35)!, color],
+          ),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniTool extends StatelessWidget {
+  const _MiniTool({
+    required this.tool,
+    required this.selected,
+    required this.onTap,
+  });
+  final Tool tool;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: selected ? Colors.white.withValues(alpha: 0.16) : null,
+        ),
+        child: ToolIcon(
+          tool,
+          size: 22,
+          color: selected ? Colors.white : const Color(0xFFD9CFC5),
         ),
       ),
     );

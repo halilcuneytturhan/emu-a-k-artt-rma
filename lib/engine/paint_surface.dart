@@ -38,7 +38,8 @@ class PaintSurface extends ChangeNotifier {
   PaintSurface(this.w, this.h, {required this.kind}) {
     final n = w * h;
     a = Float32List(n * 3);
-    a0 = Float32List(n * 3);
+    // keten tuvalin zemini düz renk: piksel başına saklamaya gerek yok (bellek)
+    if (kind == SurfaceKind.wood) a0 = Float32List(n * 3);
     height = Float32List(n);
     tex = Float32List(n);
     rgba = Uint8List(n * 4);
@@ -50,7 +51,12 @@ class PaintSurface extends ChangeNotifier {
   final int w, h;
   final SurfaceKind kind;
   late Float32List a; // boya rengi (absorbans, 3 kanal)
-  late Float32List a0; // boş yüzeyin rengi
+  Float32List? a0; // boş yüzeyin rengi (ahşap); keten için [base]
+  final Float32List base = Float32List.fromList([
+    toAbsorbance(0.945),
+    toAbsorbance(0.925),
+    toAbsorbance(0.875),
+  ]);
   late Float32List height; // boya kalınlığı (kabartma)
   late Float32List tex; // keten / ahşap dokusu
   late Uint8List rgba;
@@ -78,29 +84,74 @@ class PaintSurface extends ChangeNotifier {
   }
 
   int _dx0 = 1 << 30, _dy0 = 1 << 30, _dx1 = -1, _dy1 = -1;
-  // Geçmiş, bellek için 16 bit'e sıkıştırılarak tutulur.
-  final List<(Uint16List, Uint16List)> _undo = [];
-  final List<(Uint16List, Uint16List)> _redo = [];
+  // Geçmiş: her vuruş, değiştirdiği karoların önceki halini (16 bit'e
+  // sıkıştırılmış) saklar. Böylece büyük tuvalde de bellek az kullanılır.
+  final List<Map<int, (Uint16List, Uint16List)>> _undo = [];
+  final List<Map<int, (Uint16List, Uint16List)>> _redo = [];
+  Map<int, (Uint16List, Uint16List)>? _frame;
+  static const int _maxUndo = 30;
 
-  static Uint16List _q(Float32List v, double k) {
-    final o = Uint16List(v.length);
-    for (var i = 0; i < v.length; i++) {
-      final x = v[i] * k;
-      o[i] = x <= 0 ? 0 : (x >= 65535 ? 65535 : x.round());
+  (Uint16List, Uint16List) _saveTile(int t) {
+    final r = tileRect(t);
+    final x0 = r.left.toInt(), y0 = r.top.toInt();
+    final tw = r.width.toInt(), th = r.height.toInt();
+    final qa = Uint16List(tw * th * 3), qh = Uint16List(tw * th);
+    for (var y = 0; y < th; y++) {
+      for (var x = 0; x < tw; x++) {
+        final i = (y0 + y) * w + x0 + x, k = y * tw + x;
+        final hv = height[i] * 16000;
+        qh[k] = hv <= 0 ? 0 : (hv >= 65535 ? 65535 : hv.round());
+        for (var c = 0; c < 3; c++) {
+          final av = a[i * 3 + c] * 8000;
+          qa[k * 3 + c] = av <= 0 ? 0 : (av >= 65535 ? 65535 : av.round());
+        }
+      }
     }
-    return o;
+    return (qa, qh);
   }
 
-  static Float32List _dq(Uint16List v, double k) {
-    final o = Float32List(v.length);
-    final inv = 1 / k;
-    for (var i = 0; i < v.length; i++) {
-      o[i] = v[i] * inv;
+  void _loadTile(int t, (Uint16List, Uint16List) d) {
+    final r = tileRect(t);
+    final x0 = r.left.toInt(), y0 = r.top.toInt();
+    final tw = r.width.toInt(), th = r.height.toInt();
+    final (qa, qh) = d;
+    for (var y = 0; y < th; y++) {
+      for (var x = 0; x < tw; x++) {
+        final i = (y0 + y) * w + x0 + x, k = y * tw + x;
+        height[i] = qh[k] / 16000;
+        for (var c = 0; c < 3; c++) {
+          a[i * 3 + c] = qa[k * 3 + c] / 8000;
+        }
+      }
     }
-    return o;
+    _mark(x0 - 1, y0 - 1, x0 + tw, y0 + th);
   }
 
-  (Uint16List, Uint16List) _snap() => (_q(a, 8000), _q(height, 16000));
+  /// Değişmek üzere olan bölgenin karolarını, bu vuruşta ilk kez
+  /// dokunuluyorsa geçmişe kaydeder.
+  void _touch(int x0, int y0, int x1, int y1) {
+    final f = _frame;
+    if (f == null) return;
+    final tx0 = math.max(0, x0) ~/ tile, tx1 = math.min(w - 1, x1) ~/ tile;
+    final ty0 = math.max(0, y0) ~/ tile, ty1 = math.min(h - 1, y1) ~/ tile;
+    for (var ty = ty0; ty <= ty1; ty++) {
+      for (var tx = tx0; tx <= tx1; tx++) {
+        final t = ty * tilesX + tx;
+        if (!f.containsKey(t)) f[t] = _saveTile(t);
+      }
+    }
+  }
+
+  Map<int, (Uint16List, Uint16List)> _swap(
+    Map<int, (Uint16List, Uint16List)> f,
+  ) {
+    final back = <int, (Uint16List, Uint16List)>{};
+    for (final e in f.entries) {
+      back[e.key] = _saveTile(e.key);
+      _loadTile(e.key, e.value);
+    }
+    return back;
+  }
 
   /// Son kayıttan beri değişiklik var mı?
   bool dirty = false;
@@ -114,10 +165,7 @@ class PaintSurface extends ChangeNotifier {
         if (kind == SurfaceKind.linen) {
           final weave = math.sin(x * 1.9) * math.sin(y * 1.9);
           tex[i] = weave * 0.03 + rnd.nextDouble() * 0.02;
-          final v = rnd.nextDouble() * 0.015;
-          r = 0.95 - v;
-          g = 0.93 - v;
-          b = 0.88 - v;
+          r = g = b = 0;
         } else {
           // cilalı ceviz: yıllık halkalar + ince lifler
           final warp = math.sin(x * 0.011) * 9 + math.sin(x * 0.037 + 1.3) * 3;
@@ -136,12 +184,28 @@ class PaintSurface extends ChangeNotifier {
           g = 0.60 - d * 1.05;
           b = 0.40 - d * 1.0;
         }
-        a0[i * 3] = toAbsorbance(r);
-        a0[i * 3 + 1] = toAbsorbance(g);
-        a0[i * 3 + 2] = toAbsorbance(b);
+        final z = a0;
+        if (z != null) {
+          z[i * 3] = toAbsorbance(r);
+          z[i * 3 + 1] = toAbsorbance(g);
+          z[i * 3 + 2] = toAbsorbance(b);
+        }
       }
     }
-    a.setAll(0, a0);
+    _fillBase();
+  }
+
+  void _fillBase() {
+    final z = a0;
+    if (z != null) {
+      a.setAll(0, z);
+    } else {
+      for (var i = 0; i < w * h; i++) {
+        a[i * 3] = base[0];
+        a[i * 3 + 1] = base[1];
+        a[i * 3 + 2] = base[2];
+      }
+    }
   }
 
   void _markAll() {
@@ -160,9 +224,16 @@ class PaintSurface extends ChangeNotifier {
 
   // ---------------------------------------------------------------- geçmiş
 
+  /// Yeni bir vuruş başlıyor: bundan sonraki değişiklikler tek adımda geri alınır.
   void pushUndo() {
-    _undo.add(_snap());
-    if (_undo.length > 15) _undo.removeAt(0);
+    // hiçbir şeye dokunmamış (boş) adımı tekrar kullan
+    if (_frame != null && _frame!.isEmpty && _undo.isNotEmpty &&
+        identical(_undo.last, _frame)) {
+      return;
+    }
+    _frame = {};
+    _undo.add(_frame!);
+    if (_undo.length > _maxUndo) _undo.removeAt(0);
     _redo.clear();
     dirty = true;
   }
@@ -172,30 +243,28 @@ class PaintSurface extends ChangeNotifier {
 
   void undo() {
     if (_undo.isEmpty) return;
-    _redo.add(_snap());
-    final (sa, sh) = _undo.removeLast();
-    _apply(_dq(sa, 8000), _dq(sh, 16000));
+    _frame = null;
+    _redo.add(_swap(_undo.removeLast()));
+    _changed();
   }
 
   void redo() {
     if (_redo.isEmpty) return;
-    _undo.add(_snap());
-    final (sa, sh) = _redo.removeLast();
-    _apply(_dq(sa, 8000), _dq(sh, 16000));
+    _frame = null;
+    _undo.add(_swap(_redo.removeLast()));
+    _changed();
   }
 
   /// Yarım kalan vuruşu iptal et (ör. iki parmakla yakınlaştırmaya geçince).
   void revertLast() {
     if (_undo.isEmpty) return;
-    final (sa, sh) = _undo.removeLast();
-    _apply(_dq(sa, 8000), _dq(sh, 16000));
+    _frame = null;
+    _swap(_undo.removeLast());
+    _changed();
   }
 
-  void _apply(Float32List sa, Float32List sh) {
-    a = sa;
-    height = sh;
+  void _changed() {
     dirty = true;
-    _markAll();
     commit();
   }
 
@@ -243,6 +312,7 @@ class PaintSurface extends ChangeNotifier {
     height = sh;
     _undo.clear();
     _redo.clear();
+    _frame = null;
     dirty = false;
     _markAll();
     commit();
@@ -250,7 +320,8 @@ class PaintSurface extends ChangeNotifier {
 
   void clear() {
     pushUndo();
-    a.setAll(0, a0);
+    _touch(0, 0, w - 1, h - 1);
+    _fillBase();
     height.fillRange(0, height.length, 0);
     dirty = true;
     _markAll();
@@ -302,6 +373,7 @@ class PaintSurface extends ChangeNotifier {
     final y0 = math.max(0, (y - ext).floor()),
         y1 = math.min(h - 1, (y + ext).ceil());
     if (x0 > x1 || y0 > y1) return;
+    _touch(x0, y0, x1, y1);
 
     final c0 = col[0], c1 = col[1], c2 = col[2];
     final rf = isFinger ? r * 0.7 : r;
@@ -435,6 +507,7 @@ class PaintSurface extends ChangeNotifier {
         x1 = math.min(w - 1, (cx + ext).ceil());
     final y0 = math.max(0, (cy - ext).floor()),
         y1 = math.min(h - 1, (cy + ext).ceil());
+    _touch(x0, y0, x1, y1);
     for (var py = y0; py <= y1; py++) {
       for (var px = x0; px <= x1; px++) {
         final ddx = px - cx, ddy = py - cy;
@@ -478,7 +551,8 @@ class PaintSurface extends ChangeNotifier {
     y0 = math.max(0, y0);
     x1 = math.min(w - 1, x1);
     y1 = math.min(h - 1, y1);
-    final hgt = height, tx = tex;
+    final hgt = height, tx = tex, z0 = a0;
+    final base0 = base[0], base1 = base[1], base2 = base[2];
     double ht(int x, int y) {
       if (x < 0) x = 0;
       if (x >= w) x = w - 1;
@@ -526,9 +600,19 @@ class PaintSurface extends ChangeNotifier {
         // ince boya altındaki zemini kısmen gösterir
         var cov = hh * 8;
         if (cov > 1) cov = 1;
-        final ar = a0[i3] + (a[i3] - a0[i3]) * cov;
-        final ag = a0[i3 + 1] + (a[i3 + 1] - a0[i3 + 1]) * cov;
-        final ab = a0[i3 + 2] + (a[i3 + 2] - a0[i3 + 2]) * cov;
+        final double b0, b1, b2;
+        if (z0 != null) {
+          b0 = z0[i3];
+          b1 = z0[i3 + 1];
+          b2 = z0[i3 + 2];
+        } else {
+          b0 = base0;
+          b1 = base1;
+          b2 = base2;
+        }
+        final ar = b0 + (a[i3] - b0) * cov;
+        final ag = b1 + (a[i3 + 1] - b1) * cov;
+        final ab = b2 + (a[i3 + 2] - b2) * cov;
         final cr = _ExpLut.get(ar) * shade + spec;
         final cg = _ExpLut.get(ag) * shade + spec;
         final cb = _ExpLut.get(ab) * shade + spec;

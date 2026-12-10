@@ -207,6 +207,22 @@ void main() {
     }
   });
 
+  testWidgets('iphone yatay', (t) async {
+    t.view.physicalSize = const Size(2868, 1320);
+    t.view.devicePixelRatio = 3.0;
+    await t.pumpWidget(RepaintBoundary(
+      key: const Key('root'),
+      child: EmuPaintApp(
+        store: DemoStore([]),
+        home: StudioScreen(store: DemoStore([]), artworkId: '1', format: CanvasFormat.landscape),
+      ),
+    ));
+    await t.runAsync(() async {
+      await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
+    });
+    await shot(t, 'iphone_8_yatay', 3.0);
+  });
+
   for (final dev in [
     ('iphone', const Size(1320, 2868), 3.0),
     ('ipad', const Size(2752, 2064), 2.0),
@@ -264,12 +280,20 @@ void main() {
         t.view.devicePixelRatio = dev.$3;
         await t.pumpWidget(RepaintBoundary(
           key: const Key('root'),
-          child: EmuPaintApp(store: DemoStore([]), home: StudioScreen(store: DemoStore([]), artworkId: '$k')),
+          child: EmuPaintApp(
+            store: DemoStore([]),
+            home: StudioScreen(store: DemoStore([]), artworkId: '$k', format: CanvasFormat.landscape),
+          ),
         ));
         await t.runAsync(() async {
           await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
         });
         await shot(t, '${dev.$1}_${k + 2}_studyo', dev.$3);
+        if (k == 0) {
+          await t.tap(find.byTooltip('Odak modu'));
+          await t.pump(const Duration(milliseconds: 400));
+          await shot(t, '${dev.$1}_7_odak_modu', dev.$3);
+        }
       });
     }
   }

@@ -8,12 +8,7 @@ import 'widgets/studio_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Telefonda dikey; tablette her yön serbest.
-  final view = WidgetsBinding.instance.platformDispatcher.views.first;
-  final shortest = view.physicalSize.shortestSide / view.devicePixelRatio;
-  if (shortest < 600) {
-    SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  }
+  // Telefon ve tablet: her yön serbest (yatayda tuval ve palet yan yana).
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

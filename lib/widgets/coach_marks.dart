@@ -108,7 +108,13 @@ class _CoachMarksState extends State<CoachMarks> {
         color: const Color(0xFF3A1D0F),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Wood.accent.withValues(alpha: 0.25)),
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),

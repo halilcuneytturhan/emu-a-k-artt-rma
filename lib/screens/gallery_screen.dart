@@ -34,12 +34,105 @@ class _GalleryScreenState extends State<GalleryScreen> {
     setState(() => _items = widget.store.list());
   }
 
-  Future<void> _open([String? id]) async {
+  /// Yeni resim: önce tuval şeklini seç.
+  Future<void> _new() async {
+    final f = await showModalBottomSheet<CanvasFormat>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF3A1D0F),
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Tuval seç',
+                style: Theme.of(c).textTheme.titleMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (final f in CanvasFormat.all)
+                    Expanded(child: _formatTile(f, () => Navigator.pop(c, f))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (f != null) await _open(format: f);
+  }
+
+  Widget _formatTile(CanvasFormat f, VoidCallback onTap) {
+    const box = 86.0;
+    final w = f.aspect >= 1 ? box : box * f.aspect;
+    final h = f.aspect >= 1 ? box / f.aspect : box;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
+          children: [
+            SizedBox(
+              height: box,
+              child: Center(
+                child: Container(
+                  width: w,
+                  height: h,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF2EEE4),
+                    border: Border.all(color: Wood.frame, width: 4),
+                    borderRadius: BorderRadius.circular(3),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black45,
+                        blurRadius: 8,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              f.name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Text(
+              '${f.w}×${f.h}',
+              style: TextStyle(
+                color: Wood.cream.withValues(alpha: 0.6),
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _open({
+    Artwork? artwork,
+    CanvasFormat format = CanvasFormat.portrait,
+  }) async {
     await Navigator.of(context).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 320),
-        pageBuilder: (_, _, _) =>
-            StudioScreen(store: widget.store, artworkId: id),
+        pageBuilder: (_, _, _) => StudioScreen(
+          store: widget.store,
+          artworkId: artwork?.id,
+          format: artwork?.format ?? format,
+        ),
         transitionsBuilder: (_, anim, _, child) => FadeTransition(
           opacity: anim,
           child: ScaleTransition(
@@ -117,7 +210,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _open(),
+        onPressed: _new,
         backgroundColor: Wood.accent,
         foregroundColor: Wood.dark,
         icon: const Icon(Icons.brush_rounded),
@@ -227,7 +320,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final date =
         '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
     return GestureDetector(
-      onTap: () => _open(a.id),
+      onTap: () => _open(artwork: a),
       onLongPress: () => _options(a),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

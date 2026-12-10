@@ -72,4 +72,32 @@ void main() {
 
     expect(thickness(true) < thickness(false) * 0.6, isTrue);
   });
+
+  test('çok karolu, çok adımlı geri al', () {
+    final s = PaintSurface(300, 260, kind: SurfaceKind.linen);
+    final b = Brush()..loadPaint(Float32List.fromList([3, 0.2, 0.2]));
+    bool near(Float32List x, Float32List y) {
+      for (var i = 0; i < x.length; i++) {
+        if ((x[i] - y[i]).abs() > 0.001) return false;
+      }
+      return true;
+    }
+
+    final states = [Float32List.fromList(s.a)];
+    for (final y in [40.0, 130.0, 220.0]) {
+      s.pushUndo();
+      Stroke(s, b, 10, y, 14).moveTo(290, y + 20); // karoları aşar
+      states.add(Float32List.fromList(s.a));
+    }
+    s.pushUndo();
+    s.clear();
+    for (var i = states.length - 1; i >= 0; i--) {
+      s.undo();
+      expect(near(s.a, states[i]), isTrue, reason: 'adım $i');
+    }
+    expect(s.canUndo, isFalse);
+    s.redo();
+    s.redo();
+    expect(near(s.a, states[2]), isTrue);
+  });
 }
