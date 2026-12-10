@@ -13,22 +13,35 @@ class Wood {
 
 /// Boya tüpü: kapak, metal gövde, renk bandı.
 class PaintTube extends StatelessWidget {
-  const PaintTube({super.key, required this.color, required this.name, required this.onTap});
+  const PaintTube({
+    super.key,
+    required this.color,
+    required this.name,
+    required this.onTap,
+    this.selected = false,
+  });
   final Color color;
   final String name;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: name,
+      selected: selected,
       child: GestureDetector(
         onTap: onTap,
-        child: SizedBox(
-          width: 34,
-          height: 52,
-          child: CustomPaint(painter: _TubePainter(color)),
+        child: AnimatedSlide(
+          offset: Offset(0, selected ? -0.08 : 0),
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutBack,
+          child: SizedBox(
+            width: 34,
+            height: 52,
+            child: CustomPaint(painter: _TubePainter(color, selected)),
+          ),
         ),
       ),
     );
@@ -36,8 +49,9 @@ class PaintTube extends StatelessWidget {
 }
 
 class _TubePainter extends CustomPainter {
-  _TubePainter(this.color);
+  _TubePainter(this.color, this.selected);
   final Color color;
+  final bool selected;
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -51,7 +65,7 @@ class _TubePainter extends CustomPainter {
     );
     // kapak
     final cap = RRect.fromRectAndRadius(Rect.fromLTWH(cx - 7, 0, 14, 10), const Radius.circular(3));
-    canvas.drawRRect(cap, Paint()..color = const Color(0xFF2B2622));
+    canvas.drawRRect(cap, Paint()..color = selected ? Wood.accent : const Color(0xFF2B2622));
     canvas.drawRect(Rect.fromLTWH(cx - 9, 8, 18, 4), Paint()..color = const Color(0xFF3A332D));
     // gövde
     final body = Path()
@@ -84,7 +98,7 @@ class _TubePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_TubePainter old) => old.color != color;
+  bool shouldRepaint(_TubePainter old) => old.color != color || old.selected != selected;
 }
 
 /// Kendi çizdiğimiz alet simgeleri.
@@ -194,4 +208,66 @@ class BrushPreview extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Fırça silme bezi.
+class RagWidget extends StatelessWidget {
+  const RagWidget({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 60,
+      height: 50,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF2EADD), Color(0xFFD9CCB8)],
+        ),
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(10),
+          topRight: Radius.circular(18),
+          bottomLeft: Radius.circular(16),
+          bottomRight: Radius.circular(8),
+        ),
+        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: const Text('Bez', style: TextStyle(color: Color(0xFF6B5442), fontWeight: FontWeight.w600)),
+    );
+  }
+}
+/// Başparmak delikli, organik ressam paleti şekli.
+class PaletteShape extends ShapeBorder {
+  const PaletteShape();
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.zero;
+
+  @override
+  Path getOuterPath(Rect r, {TextDirection? textDirection}) {
+    final w = r.width, h = r.height;
+    Offset p(double x, double y) => Offset(r.left + x * w, r.top + y * h);
+    final outer = Path()
+      ..moveTo(p(0.5, 0).dx, p(0.5, 0).dy)
+      ..cubicTo(p(0.85, 0).dx, p(0.85, 0).dy, p(1, 0.22).dx, p(1, 0.22).dy, p(1, 0.5).dx, p(1, 0.5).dy)
+      ..cubicTo(p(1, 0.85).dx, p(1, 0.85).dy, p(0.78, 1).dx, p(0.78, 1).dy, p(0.5, 1).dx, p(0.5, 1).dy)
+      ..cubicTo(p(0.3, 1).dx, p(0.3, 1).dy, p(0.22, 0.86).dx, p(0.22, 0.86).dy, p(0.12, 0.88).dx,
+          p(0.12, 0.88).dy)
+      ..cubicTo(p(0.02, 0.9).dx, p(0.02, 0.9).dy, p(0, 0.7).dx, p(0, 0.7).dy, p(0, 0.5).dx, p(0, 0.5).dy)
+      ..cubicTo(p(0, 0.2).dx, p(0, 0.2).dy, p(0.2, 0).dx, p(0.2, 0).dy, p(0.5, 0).dx, p(0.5, 0).dy)
+      ..close();
+    final hole = Path()..addOval(Rect.fromCenter(center: p(0.16, 0.66), width: w * 0.09, height: h * 0.16));
+    return Path.combine(PathOperation.difference, outer, hole);
+  }
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => getOuterPath(rect);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {}
+
+  @override
+  ShapeBorder scale(double t) => this;
 }

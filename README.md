@@ -2,13 +2,16 @@
 
 iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygulaması.
 
-## Özellikler (ilk sürüm)
+## Özellikler
 - Şövale üstünde keten tuval, ışıkla kabaran kalın boya dokusu
 - 8 tüp (6 temel renk + siyah + beyaz); tüpe dokununca palete boya sıkılır
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
 - Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, parmak
 - Fırça boyutu, bezle fırça temizleme, kalem basıncı desteği
-- Geri al, yeni tuval, PNG olarak kaydet/paylaş
+- Galeri: resimler cihazda saklanır, otomatik kaydedilir, açılıp devam edilir, kopyalanır, silinir
+- Geri al / ileri al, iki parmakla yakınlaştırma ve kaydırma (iki parmakla dokununca sıfırlanır)
+- Fotoğraflar'a kaydetme ve paylaşma
+- Tablette yatay düzen
 
 ## Çalıştırma
 ```
@@ -17,8 +20,14 @@ flutter run            # bağlı telefon ya da emülatör
 ```
 iOS derlemesi için macOS ve Xcode gerekir.
 
+## Uygulama simgesi
+Simge koddan üretilir: `flutter test tool/make_icon_test.dart` ve ardından
+`dart run flutter_launcher_icons`.
+
 ## Yapı
 - `lib/engine/paint_surface.dart` – ıslak boya yüzeyi, karıştırma, kabartma ışığı
 - `lib/engine/brush.dart` – fırça, araçlar, vuruş
-- `lib/widgets/` – tuval görünümü, tüpler, simgeler
-- `lib/main.dart` – atölye ekranı
+- `lib/data/artwork_store.dart` – resimleri cihazda saklama
+- `lib/screens/gallery_screen.dart` – ana ekran (galeri)
+- `lib/screens/studio_screen.dart` – çizim ekranı
+- `lib/widgets/` – tuval görünümü, tüpler, bez, simgeler

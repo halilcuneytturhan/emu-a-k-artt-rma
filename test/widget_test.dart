@@ -21,4 +21,33 @@ void main() {
     final rgb = out.map((v) => math.exp(-v)).toList();
     expect(rgb[1] > rgb[0] && rgb[1] > rgb[2], isTrue, reason: '$rgb');
   });
+
+  test('kaydet / yükle aynı resmi verir', () {
+    final s = PaintSurface(64, 48, kind: SurfaceKind.linen);
+    final b = Brush()..loadPaint(Float32List.fromList([0.2, 1.5, 2.5]));
+    Stroke(s, b, 5, 5, 8).moveTo(60, 40);
+    final bytes = PaintSurface.encode(s.snapshot());
+    final (a, h) = PaintSurface.decode(bytes, 64, 48)!;
+    for (var i = 0; i < a.length; i++) {
+      expect((a[i] - s.a[i]).abs() < 0.001, isTrue);
+    }
+    for (var i = 0; i < h.length; i++) {
+      expect((h[i] - s.height[i]).abs() < 0.001, isTrue);
+    }
+    expect(PaintSurface.decode(bytes, 32, 32), isNull);
+  });
+
+  test('geri al / ileri al', () {
+    final s = PaintSurface(40, 40, kind: SurfaceKind.linen);
+    final b = Brush()..loadPaint(Float32List.fromList([3, 3, 3]));
+    final before = Float32List.fromList(s.a);
+    s.pushUndo();
+    Stroke(s, b, 5, 20, 6).moveTo(35, 20);
+    final after = Float32List.fromList(s.a);
+    s.undo();
+    expect(s.a, before);
+    s.redo();
+    expect(s.a, after);
+    expect(s.canRedo, isFalse);
+  });
 }

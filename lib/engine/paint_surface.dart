@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
+import 'dart:io' show gzip;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 
 import 'brush.dart';
 
@@ -57,6 +58,10 @@ class PaintSurface extends ChangeNotifier {
   int _dx0 = 1 << 30, _dy0 = 1 << 30, _dx1 = -1, _dy1 = -1;
   bool _decoding = false, _pending = false;
   final List<(Float32List, Float32List)> _undo = [];
+  final List<(Float32List, Float32List)> _redo = [];
+
+  /// Son kayıttan beri değişiklik var mı?
+  bool dirty = false;
 
   void _initBase() {
     final rnd = math.Random(7);
@@ -106,16 +111,88 @@ class PaintSurface extends ChangeNotifier {
 
   void pushUndo() {
     _undo.add((Float32List.fromList(a), Float32List.fromList(height)));
-    if (_undo.length > 8) _undo.removeAt(0);
+    if (_undo.length > 12) _undo.removeAt(0);
+    _redo.clear();
+    dirty = true;
   }
 
   bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
 
   void undo() {
     if (_undo.isEmpty) return;
+    _redo.add((a, height));
     final (sa, sh) = _undo.removeLast();
+    _apply(sa, sh);
+  }
+
+  void redo() {
+    if (_redo.isEmpty) return;
+    _undo.add((a, height));
+    final (sa, sh) = _redo.removeLast();
+    _apply(sa, sh);
+  }
+
+  /// Yarım kalan vuruşu iptal et (ör. iki parmakla yakınlaştırmaya geçince).
+  void revertLast() {
+    if (_undo.isEmpty) return;
+    final (sa, sh) = _undo.removeLast();
+    _apply(sa, sh);
+  }
+
+  void _apply(Float32List sa, Float32List sh) {
     a = sa;
     height = sh;
+    dirty = true;
+    _markAll();
+    commit();
+  }
+
+  // ---------------------------------------------------------------- kayıt
+
+  /// Islak boya durumunu sıkıştırılmış bayt dizisine çevirir.
+  /// Ağır iş olduğu için [compute] ile ayrı iş parçacığında çalıştırılabilir.
+  static Uint8List encode((int, int, Float32List, Float32List) s) {
+    final (w, h, a, height) = s;
+    final n = w * h;
+    final q = Uint16List(n * 4 + 4);
+    q[0] = 0x454D; // 'EM'
+    q[1] = 1; // sürüm
+    q[2] = w;
+    q[3] = h;
+    for (var i = 0; i < n * 3; i++) {
+      q[4 + i] = (a[i] * 8000).clamp(0, 65535).toInt();
+    }
+    for (var i = 0; i < n; i++) {
+      q[4 + n * 3 + i] = (height[i] * 16000).clamp(0, 65535).toInt();
+    }
+    return Uint8List.fromList(gzip.encode(q.buffer.asUint8List()));
+  }
+
+  static (Float32List, Float32List)? decode(Uint8List bytes, int w, int h) {
+    final raw = Uint8List.fromList(gzip.decode(bytes));
+    final q = raw.buffer.asUint16List();
+    if (q.length < 4 || q[0] != 0x454D || q[2] != w || q[3] != h) return null;
+    final n = w * h;
+    final a = Float32List(n * 3), height = Float32List(n);
+    for (var i = 0; i < n * 3; i++) {
+      a[i] = q[4 + i] / 8000;
+    }
+    for (var i = 0; i < n; i++) {
+      height[i] = q[4 + n * 3 + i] / 16000;
+    }
+    return (a, height);
+  }
+
+  (int, int, Float32List, Float32List) snapshot() =>
+      (w, h, Float32List.fromList(a), Float32List.fromList(height));
+
+  void restore(Float32List sa, Float32List sh) {
+    a = sa;
+    height = sh;
+    _undo.clear();
+    _redo.clear();
+    dirty = false;
     _markAll();
     commit();
   }
@@ -124,6 +201,7 @@ class PaintSurface extends ChangeNotifier {
     pushUndo();
     a.setAll(0, a0);
     height.fillRange(0, height.length, 0);
+    dirty = true;
     _markAll();
     commit();
   }
@@ -346,13 +424,16 @@ class PaintSurface extends ChangeNotifier {
 
   /// Resmin tamamını PNG olarak verir.
   Future<Uint8List> toPng() async {
-    _markAll();
-    _render(0, 0, w - 1, h - 1);
-    final c = Completer<ui.Image>();
-    ui.decodeImageFromPixels(Uint8List.fromList(rgba), w, h, ui.PixelFormat.rgba8888, c.complete);
-    final img = await c.future;
+    final img = await toImage();
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     img.dispose();
     return data!.buffer.asUint8List();
+  }
+
+  Future<ui.Image> toImage() {
+    _render(0, 0, w - 1, h - 1);
+    final c = Completer<ui.Image>();
+    ui.decodeImageFromPixels(Uint8List.fromList(rgba), w, h, ui.PixelFormat.rgba8888, c.complete);
+    return c.future;
   }
 }
