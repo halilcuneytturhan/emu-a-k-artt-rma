@@ -69,7 +69,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Resimlerini Fotoğraflar'a kaydedebilmek için izin gerekiyor.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Resimlerini EmuPaint albümüne kaydedebilmek için izin gerekiyor.</string>
+	<string>Resimlerini Fotoğraflar'a kaydedebilmek için izin gerekiyor.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

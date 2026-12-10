@@ -336,17 +336,35 @@ class _StudioScreenState extends State<StudioScreen>
     switch (choice) {
       case 'gallery':
         try {
-          if (!await Gal.hasPermission(toAlbum: true)) {
-            await Gal.requestPermission(toAlbum: true);
+          // Yalnız "ekleme" izni istenir (albüm için tam fotoğraf erişimi
+          // istenmez): kullanıcının fotoğraflarını okumayız.
+          if (!await Gal.hasPermission()) {
+            if (!await Gal.requestPermission()) {
+              _toast(
+                'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
+                'bölümünden izin verebilirsin.',
+                icon: Icons.error_outline,
+              );
+              return;
+            }
           }
           await Gal.putImageBytes(
             await canvasSurface.toPng(),
-            album: 'EmuPaint',
             name: 'emupaint_$id',
           );
           _toast('Fotoğraflara kaydedildi');
         } on GalException catch (e) {
-          _toast('Kaydedilemedi: ${e.type.message}', icon: Icons.error_outline);
+          _toast(
+            switch (e.type) {
+              GalExceptionType.permissionDenied =>
+                'Fotoğraflar izni verilmedi. Ayarlar > EmuPaint > Fotoğraflar '
+                    'bölümünden izin verebilirsin.',
+              GalExceptionType.notEnoughSpace =>
+                'Cihazda yeterli yer yok, kaydedilemedi.',
+              _ => 'Resim kaydedilemedi, lütfen tekrar dene.',
+            },
+            icon: Icons.error_outline,
+          );
         }
       case 'share':
         final png = await canvasSurface.toPng();
