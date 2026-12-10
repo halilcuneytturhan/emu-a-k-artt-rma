@@ -141,10 +141,10 @@ class _ToolPainter extends CustomPainter {
     final line = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()..color = color.withValues(alpha: 0.3);
+    final fill = Paint()..color = color;
     Path head;
     switch (tool) {
       case Tool.round:

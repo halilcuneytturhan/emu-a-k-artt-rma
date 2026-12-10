@@ -27,8 +27,11 @@ void main() {
 }
 
 class EmuPaintApp extends StatelessWidget {
-  const EmuPaintApp({super.key, required this.store});
+  const EmuPaintApp({super.key, required this.store, this.home});
   final ArtworkStore store;
+
+  /// Ana ekran yerine açılacak ekran (önizleme ve ekran görüntüleri için).
+  final Widget? home;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +45,7 @@ class EmuPaintApp extends StatelessWidget {
       title: 'EmuPaint',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
+        fontFamily: 'Inter',
         colorScheme: scheme,
         scaffoldBackgroundColor: Wood.dark,
         dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF3A1D0F)),
@@ -56,7 +60,7 @@ class EmuPaintApp extends StatelessWidget {
           },
         ),
       ),
-      home: GalleryScreen(store: store),
+      home: home ?? GalleryScreen(store: store),
     );
   }
 }

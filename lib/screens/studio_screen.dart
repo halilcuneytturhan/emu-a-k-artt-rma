@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -350,23 +351,30 @@ class _StudioScreenState extends State<StudioScreen>
               color: Wood.cream,
             ),
           ),
-          const Text.rich(
-            TextSpan(
+          // logo: EMU işareti + "Paint"
+          Semantics(
+            label: 'EmuPaint',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                TextSpan(
-                  text: 'Emu',
-                  style: TextStyle(color: Color(0xFFFFFFFF)),
-                ),
-                TextSpan(
-                  text: 'Paint',
-                  style: TextStyle(
-                    color: Wood.accent,
-                    fontWeight: FontWeight.w700,
+                Image.asset('assets/brand/mark.png', height: 30, filterQuality: FilterQuality.medium),
+                const SizedBox(width: 6),
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 1),
+                  child: Text(
+                    'Paint',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      height: 1,
+                      color: Wood.accent,
+                    ),
                   ),
                 ),
               ],
             ),
-            style: TextStyle(fontSize: 20),
           ),
           const Spacer(),
           btn(
@@ -655,69 +663,82 @@ class _StudioScreenState extends State<StudioScreen>
     );
   }
 
+  /// Yüzen, buzlu cam görünümlü alet çubuğu.
   Widget _tools() {
     const names = {
-      Tool.round: 'Yuvarlak',
-      Tool.flat: 'Yassı',
-      Tool.knife: 'Bıçak',
+      Tool.round: 'Yuvarlak fırça',
+      Tool.flat: 'Yassı fırça',
+      Tool.knife: 'Boya bıçağı',
       Tool.finger: 'Parmak',
     };
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        color: Colors.black26,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Row(
-        children: [
-          for (final t in Tool.values)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: brush.tool == t,
-                label: names[t],
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => brush.tool = t);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOut,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      color: brush.tool == t ? Wood.cream : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        ToolIcon(
-                          t,
-                          color: brush.tool == t
-                              ? Wood.mid
-                              : const Color(0xFFE9D8BF),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          names[t]!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: brush.tool == t
-                                ? FontWeight.w600
-                                : FontWeight.w400,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(40),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          height: 72,
+          padding: const EdgeInsets.all(7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(40),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.white.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.30)],
+            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+          ),
+          child: Row(
+            children: [
+              for (final t in Tool.values)
+                Expanded(
+                  child: Tooltip(
+                    message: names[t]!,
+                    child: Semantics(
+                      button: true,
+                      selected: brush.tool == t,
+                      label: names[t],
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => brush.tool = t);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(32),
                             color: brush.tool == t
-                                ? Wood.mid
-                                : const Color(0xFFE9D8BF),
+                                ? Colors.white.withValues(alpha: 0.16)
+                                : Colors.transparent,
+                            border: Border.all(
+                              color: brush.tool == t
+                                  ? Colors.white.withValues(alpha: 0.22)
+                                  : Colors.transparent,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: AnimatedScale(
+                            scale: brush.tool == t ? 1.1 : 1,
+                            duration: const Duration(milliseconds: 220),
+                            child: ToolIcon(
+                              t,
+                              color: brush.tool == t
+                                  ? Colors.white
+                                  : const Color(0xFFD9CFC5),
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
+
 }

@@ -132,26 +132,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
             backgroundColor: Wood.dark,
             expandedHeight: 220,
             flexibleSpace: FlexibleSpaceBar(
-              background: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: RadialGradient(
-                    radius: 0.9,
-                    colors: [Color(0xFF4A1C06), Wood.dark],
-                  ),
-                ),
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(40, 8, 40, 30),
-                    // logonun kare zemini, başlığın zeminine yumuşakça karışsın
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (r) => const RadialGradient(
-                        radius: 0.5,
-                        colors: [Colors.white, Colors.white, Colors.transparent],
-                        stops: [0, 0.7, 1],
-                      ).createShader(r),
-                      child: Image.asset('assets/brand/logo.png', fit: BoxFit.contain),
-                    ),
+              background: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(40, 20, 40, 24),
+                  child: Image.asset(
+                    'assets/brand/wordmark.png',
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    semanticLabel: 'EmuPaint',
                   ),
                 ),
               ),
