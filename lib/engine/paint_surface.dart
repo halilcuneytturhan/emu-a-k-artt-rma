@@ -57,8 +57,29 @@ class PaintSurface extends ChangeNotifier {
 
   int _dx0 = 1 << 30, _dy0 = 1 << 30, _dx1 = -1, _dy1 = -1;
   bool _decoding = false, _pending = false;
-  final List<(Float32List, Float32List)> _undo = [];
-  final List<(Float32List, Float32List)> _redo = [];
+  // Geçmiş, bellek için 16 bit'e sıkıştırılarak tutulur.
+  final List<(Uint16List, Uint16List)> _undo = [];
+  final List<(Uint16List, Uint16List)> _redo = [];
+
+  static Uint16List _q(Float32List v, double k) {
+    final o = Uint16List(v.length);
+    for (var i = 0; i < v.length; i++) {
+      final x = v[i] * k;
+      o[i] = x <= 0 ? 0 : (x >= 65535 ? 65535 : x.round());
+    }
+    return o;
+  }
+
+  static Float32List _dq(Uint16List v, double k) {
+    final o = Float32List(v.length);
+    final inv = 1 / k;
+    for (var i = 0; i < v.length; i++) {
+      o[i] = v[i] * inv;
+    }
+    return o;
+  }
+
+  (Uint16List, Uint16List) _snap() => (_q(a, 8000), _q(height, 16000));
 
   /// Son kayıttan beri değişiklik var mı?
   bool dirty = false;
@@ -71,7 +92,7 @@ class PaintSurface extends ChangeNotifier {
         double r, g, b;
         if (kind == SurfaceKind.linen) {
           final weave = math.sin(x * 1.9) * math.sin(y * 1.9);
-          tex[i] = weave * 0.05 + rnd.nextDouble() * 0.035;
+          tex[i] = weave * 0.03 + rnd.nextDouble() * 0.02;
           final v = rnd.nextDouble() * 0.015;
           r = 0.95 - v;
           g = 0.93 - v;
@@ -110,8 +131,8 @@ class PaintSurface extends ChangeNotifier {
   // ---------------------------------------------------------------- geçmiş
 
   void pushUndo() {
-    _undo.add((Float32List.fromList(a), Float32List.fromList(height)));
-    if (_undo.length > 12) _undo.removeAt(0);
+    _undo.add(_snap());
+    if (_undo.length > 15) _undo.removeAt(0);
     _redo.clear();
     dirty = true;
   }
@@ -121,23 +142,23 @@ class PaintSurface extends ChangeNotifier {
 
   void undo() {
     if (_undo.isEmpty) return;
-    _redo.add((a, height));
+    _redo.add(_snap());
     final (sa, sh) = _undo.removeLast();
-    _apply(sa, sh);
+    _apply(_dq(sa, 8000), _dq(sh, 16000));
   }
 
   void redo() {
     if (_redo.isEmpty) return;
-    _undo.add((a, height));
+    _undo.add(_snap());
     final (sa, sh) = _redo.removeLast();
-    _apply(sa, sh);
+    _apply(_dq(sa, 8000), _dq(sh, 16000));
   }
 
   /// Yarım kalan vuruşu iptal et (ör. iki parmakla yakınlaştırmaya geçince).
   void revertLast() {
     if (_undo.isEmpty) return;
     final (sa, sh) = _undo.removeLast();
-    _apply(sa, sh);
+    _apply(_dq(sa, 8000), _dq(sh, 16000));
   }
 
   void _apply(Float32List sa, Float32List sh) {
@@ -275,10 +296,12 @@ class PaintSurface extends ChangeNotifier {
             final u2 = u * u, u4 = u2 * u2, v2 = v * v;
             f = (1 - u4 * u4) * (1 - v2 * v2);
         }
-        var bi = ((perp * invR + 1) * 0.5 * (Brush.bristleCount - 1)).toInt();
+        final u = perp * invR;
+        var bi = ((u + 1) * 0.5 * (Brush.bristleCount - 1)).toInt();
         if (bi < 0) bi = 0;
         if (bi >= Brush.bristleCount) bi = Brush.bristleCount - 1;
-        final s = tool == Tool.knife ? f : f * bristles[bi];
+        final b = bristles[bi];
+        final s = tool == Tool.knife ? f : f * (0.8 + 0.2 * b);
         if (s <= 0.001) continue;
 
         final i = py * w + px, i3 = i * 3;
@@ -295,22 +318,30 @@ class PaintSurface extends ChangeNotifier {
         switch (tool) {
           case Tool.round:
           case Tool.flat:
-            final dep = s * load * 0.55;
-            depSum += dep;
-            mixT = dep;
-            nh = hh * (1 - s * 0.12) + dep * 1.4;
+            final le = load * 1.5 > 1 ? 1.0 : load * 1.5;
+            depSum += s * le * 0.9;
+            // fırça izi: kenarlara doğru alçalan, kıllarla oluklu bir boya şeridi
+            final uu = u * u;
+            final prof = tool == Tool.flat ? 1 - uu * uu * uu : math.sqrt(1 - (uu > 1 ? 1 : uu));
+            final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b));
+            final remain = hh * (1 - s * (0.3 + 0.55 * le));
+            nh = remain;
+            if (le > 0.03 && target > nh) nh += (target - nh) * s;
+            // yeni boya, kalan boyayla miktarı oranında karışır
+            final added = nh - remain;
+            mixT = added <= 0 ? 0 : added / (nh < 1e-4 ? 1e-4 : nh);
           case Tool.knife:
             if (load > 0.05) {
-              final dep = s * load * 0.8;
-              depSum += dep;
-              mixT = dep;
-              nh = hh + (knifeLevel - hh) * s * 0.6;
+              depSum += s * load * 0.9;
+              nh = hh + (knifeLevel - hh) * s * 0.7;
+              final added = nh - hh;
+              mixT = added <= 0 ? s * 0.2 : added / (nh < 1e-4 ? 1e-4 : nh);
             } else {
               mixT = s * 0.2;
               nh = hh * (1 - 0.35 * s);
             }
           case Tool.finger:
-            mixT = s * 0.35 * (wet > 0.15 ? 1 : wet / 0.15 * 0.4 + 0.0);
+            mixT = s * 0.35 * (wet > 0.15 ? 1 : wet / 0.15 * 0.4);
             nh = hh * (1 - s * 0.08);
         }
         if (mixT > 0) {
@@ -324,7 +355,7 @@ class PaintSurface extends ChangeNotifier {
 
     final area = math.pi * r * r;
     if (pw > 0) {
-      var k = (pw / area) * 0.35 * (isFinger ? 1.6 : 1.0) * (1 - load * 0.6);
+      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.85);
       if (k > 0.6) k = 0.6;
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;
@@ -332,9 +363,9 @@ class PaintSurface extends ChangeNotifier {
       if (!isFinger) brush.load = math.min(1.0, brush.load + pw / area * 0.05);
     }
     if (!isFinger) {
-      brush.load = math.max(0.0, brush.load - depSum / (area * 55));
+      brush.load = math.max(0.0, brush.load - depSum / (area * 400));
     }
-    _mark(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+    _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
   }
 
   /// Paletin kenarına tüpten sıkılmış kalın bir boya damlası koyar.
@@ -359,40 +390,76 @@ class PaintSurface extends ChangeNotifier {
         height[i] = math.max(height[i], dome);
       }
     }
-    _mark(x0 - 1, y0 - 1, x1 + 1, y1 + 1);
+    _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
   }
 
   // ---------------------------------------------------------------- çizim
+
+  // Işık sol üstten gelir. Normal: Sobel ile yumuşatılmış eğim.
+  static const double _lx = -0.45, _ly = -0.55, _lz = 0.70;
+  static final double _hx = _lx / _hn, _hy = _ly / _hn, _hz = (_lz + 1) / _hn;
+  static double get _hn => math.sqrt(_lx * _lx + _ly * _ly + (_lz + 1) * (_lz + 1));
 
   void _render(int x0, int y0, int x1, int y1) {
     x0 = math.max(0, x0);
     y0 = math.max(0, y0);
     x1 = math.min(w - 1, x1);
     y1 = math.min(h - 1, y1);
+    final hgt = height, tx = tex;
+    double ht(int x, int y) {
+      if (x < 0) x = 0;
+      if (x >= w) x = w - 1;
+      if (y < 0) y = 0;
+      if (y >= h) y = h - 1;
+      final k = y * w + x;
+      return hgt[k] + tx[k];
+    }
+
+    const bump = 1.8;
+    final lenL = math.sqrt(_lx * _lx + _ly * _ly + _lz * _lz);
+    final lx = _lx / lenL, ly = _ly / lenL, lz = _lz / lenL;
     for (var y = y0; y <= y1; y++) {
-      final yu = y > 0 ? y - 1 : y, yd = y < h - 1 ? y + 1 : y;
       for (var x = x0; x <= x1; x++) {
-        final xl = x > 0 ? x - 1 : x, xr = x < w - 1 ? x + 1 : x;
         final i = y * w + x;
-        final gx = (height[y * w + xr] + tex[y * w + xr]) - (height[y * w + xl] + tex[y * w + xl]);
-        final gy = (height[yd * w + x] + tex[yd * w + x]) - (height[yu * w + x] + tex[yu * w + x]);
-        final diff = -(gx + gy) * 0.55; // ışık sol üstten
-        var shade = 1 + diff * 1.5;
-        if (shade < 0.55) shade = 0.55;
-        if (shade > 1.4) shade = 1.4;
+        final tl = ht(x - 1, y - 1), t = ht(x, y - 1), tr = ht(x + 1, y - 1);
+        final l = ht(x - 1, y), r = ht(x + 1, y);
+        final bl = ht(x - 1, y + 1), bm = ht(x, y + 1), br = ht(x + 1, y + 1);
+        final gx = ((tr + 2 * r + br) - (tl + 2 * l + bl)) * 0.125 * bump;
+        final gy = ((bl + 2 * bm + br) - (tl + 2 * t + tr)) * 0.125 * bump;
+        final inv = 1 / math.sqrt(gx * gx + gy * gy + 1);
+        final nx = -gx * inv, ny = -gy * inv, nz = inv;
+        // dağınık ışık: düz yüzey = 1
+        var shade = (nx * lx + ny * ly + nz * lz) / lz;
+        if (shade < 0.45) shade = 0.45;
+        if (shade > 1.35) shade = 1.35;
+        // ıslak boyanın parlaması (Blinn-Phong)
+        final hh = hgt[i];
         var spec = 0.0;
-        if (height[i] > 0.08 && diff > 0.12) {
-          final t = diff - 0.12;
-          spec = t * t * 900;
-          if (spec > 110) spec = 110;
+        if (hh > 0.04) {
+          var nh = nx * _hx + ny * _hy + nz * _hz;
+          if (nh > 0.9) {
+            nh = (nh - 0.9) * 10; // 0..1
+            final gloss = hh > 0.5 ? 1.0 : hh * 2;
+            spec = nh * nh * nh * nh * 150 * gloss;
+          }
         }
+        // kalın boyanın sağ alta düşen gölgesi
+        final occ = ht(x - 3, y - 3) - (hh + tx[i]) - 0.2;
+        if (occ > 0) shade *= 1 - (occ > 1 ? 1 : occ) * 0.3;
+
         final i3 = i * 3, i4 = i * 4;
-        final r = _ExpLut.get(a[i3]) * shade + spec;
-        final g = _ExpLut.get(a[i3 + 1]) * shade + spec;
-        final b = _ExpLut.get(a[i3 + 2]) * shade + spec;
-        rgba[i4] = r > 255 ? 255 : r.toInt();
-        rgba[i4 + 1] = g > 255 ? 255 : g.toInt();
-        rgba[i4 + 2] = b > 255 ? 255 : b.toInt();
+        // ince boya altındaki zemini kısmen gösterir
+        var cov = hh * 8;
+        if (cov > 1) cov = 1;
+        final ar = a0[i3] + (a[i3] - a0[i3]) * cov;
+        final ag = a0[i3 + 1] + (a[i3 + 1] - a0[i3 + 1]) * cov;
+        final ab = a0[i3 + 2] + (a[i3 + 2] - a0[i3 + 2]) * cov;
+        final cr = _ExpLut.get(ar) * shade + spec;
+        final cg = _ExpLut.get(ag) * shade + spec;
+        final cb = _ExpLut.get(ab) * shade + spec;
+        rgba[i4] = cr > 255 ? 255 : cr.toInt();
+        rgba[i4 + 1] = cg > 255 ? 255 : cg.toInt();
+        rgba[i4 + 2] = cb > 255 ? 255 : cb.toInt();
         rgba[i4 + 3] = 255;
       }
     }

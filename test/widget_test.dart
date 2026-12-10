@@ -44,10 +44,16 @@ void main() {
     s.pushUndo();
     Stroke(s, b, 5, 20, 6).moveTo(35, 20);
     final after = Float32List.fromList(s.a);
+    bool near(Float32List x, Float32List y) {
+      for (var i = 0; i < x.length; i++) {
+        if ((x[i] - y[i]).abs() > 0.001) return false;
+      }
+      return true;
+    }
     s.undo();
-    expect(s.a, before);
+    expect(near(s.a, before), isTrue);
     s.redo();
-    expect(s.a, after);
+    expect(near(s.a, after), isTrue);
     expect(s.canRedo, isFalse);
   });
 }

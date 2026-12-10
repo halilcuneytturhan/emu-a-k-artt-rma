@@ -50,7 +50,7 @@ class StudioScreen extends StatefulWidget {
 
 class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver {
   final brush = Brush()..wipe();
-  final canvasSurface = PaintSurface(720, 540, kind: SurfaceKind.linen);
+  final canvasSurface = PaintSurface(1024, 768, kind: SurfaceKind.linen);
   PaintSurface? palette;
   late final String id = widget.artworkId ?? widget.store.newId();
   bool _loading = true;
