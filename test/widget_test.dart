@@ -1,14 +1,23 @@
 import 'package:emupaint/engine/brush.dart';
 import 'package:emupaint/engine/paint_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 void main() {
   test('mavi + sarı palette yeşile karışır', () {
     final s = PaintSurface(100, 100, kind: SurfaceKind.wood);
-    final blue = Float32List.fromList([toAbsorbance(0.12), toAbsorbance(0.25), toAbsorbance(0.62)]);
-    final yellow = Float32List.fromList([toAbsorbance(0.96), toAbsorbance(0.82), toAbsorbance(0.12)]);
+    final blue = Float32List.fromList([
+      toAbsorbance(0.12),
+      toAbsorbance(0.25),
+      toAbsorbance(0.62),
+    ]);
+    final yellow = Float32List.fromList([
+      toAbsorbance(0.96),
+      toAbsorbance(0.82),
+      toAbsorbance(0.12),
+    ]);
     s.blob(50, 50, 20, blue);
     final b = Brush()..loadPaint(yellow);
     for (var k = 0; k < 6; k++) {
@@ -50,6 +59,7 @@ void main() {
       }
       return true;
     }
+
     s.undo();
     expect(near(s.a, before), isTrue);
     s.redo();

@@ -95,11 +95,12 @@ class _StudioScreenState extends State<StudioScreen>
     }
     if (mounted) setState(() => _loading = false);
     // ilk kullanımda tanıtımı göster
-    if (!await widget.store.tourSeen() && mounted)
+    if (!await widget.store.tourSeen() && mounted) {
       setState(() {
         _focus = false;
         _tour = true;
       });
+    }
   }
 
   @override
@@ -112,8 +113,9 @@ class _StudioScreenState extends State<StudioScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive)
+        state == AppLifecycleState.inactive) {
       _saveNow();
+    }
   }
 
   Future<void> _saveNow() async {
@@ -334,8 +336,9 @@ class _StudioScreenState extends State<StudioScreen>
     switch (choice) {
       case 'gallery':
         try {
-          if (!await Gal.hasPermission(toAlbum: true))
+          if (!await Gal.hasPermission(toAlbum: true)) {
             await Gal.requestPermission(toAlbum: true);
+          }
           await Gal.putImageBytes(
             await canvasSurface.toPng(),
             album: 'EmuPaint',
@@ -401,7 +404,7 @@ class _StudioScreenState extends State<StudioScreen>
                                   width: _focus
                                       ? 132
                                       : math.min(
-                                          c.maxWidth >= 1000 ? 500 : 420,
+                                          c.maxWidth >= 1000 ? 440 : 420,
                                           c.maxWidth * 0.42,
                                         ),
                                   child: _focus
@@ -730,7 +733,138 @@ class _StudioScreenState extends State<StudioScreen>
 
   Widget _studio() {
     return LayoutBuilder(
-      builder: (context, c) => _studioBody(compact: c.maxHeight < 440),
+      builder: (context, c) => c.maxHeight > c.maxWidth * 1.4
+          ? _studioTall(c)
+          : _studioBody(compact: c.maxHeight < 440),
+    );
+  }
+
+  /// Uzun ve dar panel (yatay iPad): palet üstte, kontroller altında yatay.
+  Widget _studioTall(BoxConstraints c) {
+    final paletteH = math.min((c.maxWidth - 28) / 0.92, c.maxHeight - 400);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      decoration: const BoxDecoration(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF55301A), Color(0xFF3A1D0F)],
+        ),
+      ),
+      child: Column(
+        children: [
+          _Handle(onDown: () => _setFocus(true), down: true),
+          Row(
+            key: _kTubes,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (var i = 0; i < tubes.length; i++)
+                PaintTube(
+                  color: tubes[i].color,
+                  name: tubes[i].name,
+                  selected: _lastTube == i,
+                  onTap: () => _pickTube(i),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            height: paletteH,
+            child: KeyedSubtree(key: _kPalette, child: _palette()),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            key: _kSide,
+            children: [
+              Tooltip(
+                message: 'Fırçayı sil',
+                child: GestureDetector(
+                  onTap: _wipe,
+                  child: SizedBox(
+                    width: 64,
+                    child: AnimatedRotation(
+                      turns: _ragAnim ? -0.01 : -0.03,
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.elasticOut,
+                      child: const RagWidget(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Tooltip(
+                message: 'Paleti temizle',
+                child: GestureDetector(
+                  onTap: _clearPalette,
+                  child: const SizedBox(width: 64, child: Sponge()),
+                ),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: _sizeSlider(vertical: false),
+                ),
+              ),
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  canvasSurface,
+                  ?palette,
+                ]),
+                builder: (_, _) => BrushPreview(
+                  color: _brushColor,
+                  load: brush.load,
+                  size: brush.size,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          // son karışımlar: palette yaptığın renklere tek dokunuşla dön
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Son karışımlar',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Wood.cream.withValues(alpha: 0.75),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: _recent.isEmpty
+                ? Text(
+                    'Palette renkleri karıştırınca burada görünür.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Wood.cream.withValues(alpha: 0.45),
+                    ),
+                  )
+                : Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final m in _recent)
+                        _Swatch(
+                          color: _rgb(m),
+                          ring: true,
+                          onTap: () {
+                            brush.loadPaint(m);
+                            HapticFeedback.selectionClick();
+                            setState(() => _lastTube = null);
+                          },
+                        ),
+                    ],
+                  ),
+          ),
+          const Spacer(),
+          KeyedSubtree(key: _kTools, child: _tools()),
+        ],
+      ),
     );
   }
 
@@ -875,23 +1009,36 @@ class _StudioScreenState extends State<StudioScreen>
             _Handle(onDown: () => _setFocus(false), down: false),
             preview,
             const SizedBox(height: 6),
-            Expanded(
+            Flexible(
+              flex: 2,
               child: GridView.count(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
                 crossAxisCount: 3,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
                 children: swatches,
               ),
             ),
-            SizedBox(
-              height: 120,
+            const SizedBox(height: 8),
+            Expanded(
+              flex: 3,
               child: RotatedBox(quarterTurns: 3, child: slider),
             ),
-            for (final t in Tool.values)
-              _MiniTool(
-                tool: t,
-                selected: brush.tool == t,
-                onTap: () => setState(() => brush.tool = t),
+            for (final row in [
+              [Tool.round, Tool.flat],
+              [Tool.knife, Tool.finger],
+            ])
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final t in row)
+                    _MiniTool(
+                      tool: t,
+                      selected: brush.tool == t,
+                      onTap: () => setState(() => brush.tool = t),
+                    ),
+                ],
               ),
           ],
         ),
@@ -1054,7 +1201,7 @@ class _StudioScreenState extends State<StudioScreen>
           ListenableBuilder(
             listenable: Listenable.merge([
               canvasSurface,
-              if (palette != null) palette!,
+              ?palette,
             ]),
             builder: (_, _) => BrushPreview(
               color: _brushColor,

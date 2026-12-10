@@ -183,8 +183,9 @@ class _SurfaceViewState extends State<SurfaceView>
               final p = _pts.values.take(2).toList();
               final f = (p[0] + p[1]) / 2;
               final d = math.max(1.0, (p[0] - p[1]).distance);
-              if ((f - _f0).distance > 6 || (d - _d0).abs() > 6)
+              if ((f - _f0).distance > 6 || (d - _d0).abs() > 6) {
                 _pinchMoved = true;
+              }
               setState(() {
                 _scale = (_s0 * d / _d0).clamp(1.0, 6.0);
                 _offset = f - (_f0 - _o0) * (_scale / _s0);

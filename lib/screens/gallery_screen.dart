@@ -256,8 +256,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
               return SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 260,
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent:
+                        MediaQuery.sizeOf(context).shortestSide >= 600
+                        ? 330
+                        : 260,
                     mainAxisSpacing: 18,
                     crossAxisSpacing: 16,
                     childAspectRatio: 0.92,
@@ -327,25 +330,31 @@ class _GalleryScreenState extends State<GalleryScreen> {
         children: [
           AspectRatio(
             aspectRatio: 4 / 3,
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
-                ),
-                borderRadius: BorderRadius.circular(4),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black54,
-                    blurRadius: 12,
-                    offset: Offset(0, 6),
+            // dikey/kare resimler kırpılmadan, kendi oranında çerçevelenir
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: a.format.aspect,
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
+                    ),
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black54,
+                        blurRadius: 12,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: Image.file(
-                a.thumb,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
+                  child: Image.file(
+                    a.thumb,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  ),
+                ),
               ),
             ),
           ),
