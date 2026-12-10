@@ -98,13 +98,16 @@ class PaintSurface extends ChangeNotifier {
           g = 0.93 - v;
           b = 0.88 - v;
         } else {
-          final grain = math.sin(y * 0.09 + math.sin(x * 0.013) * 3.0) * 0.5 + 0.5;
-          final fine = math.sin(y * 0.8 + x * 0.02) * 0.5 + 0.5;
-          tex[i] = grain * 0.05 + fine * 0.02;
-          final d = grain * 0.07 + fine * 0.03 + rnd.nextDouble() * 0.01;
-          r = 0.86 - d;
-          g = 0.72 - d * 1.1;
-          b = 0.53 - d * 1.2;
+          // cilalı ceviz: yıllık halkalar + ince lifler
+          final warp = math.sin(x * 0.011) * 9 + math.sin(x * 0.037 + 1.3) * 3;
+          final ring = math.sin((y + warp) * 0.11) * 0.5 + 0.5;
+          final ring2 = math.pow(math.sin((y + warp * 1.4) * 0.043 + 2) * 0.5 + 0.5, 6).toDouble();
+          final fiber = math.sin(y * 1.3 + math.sin(x * 0.05) * 2) * 0.5 + 0.5;
+          tex[i] = ring * 0.012 + fiber * 0.008;
+          final d = ring * 0.05 + ring2 * 0.10 + fiber * 0.025 + rnd.nextDouble() * 0.012;
+          r = 0.80 - d;
+          g = 0.60 - d * 1.05;
+          b = 0.40 - d * 1.0;
         }
         a0[i * 3] = toAbsorbance(r);
         a0[i * 3 + 1] = toAbsorbance(g);
@@ -371,23 +374,36 @@ class PaintSurface extends ChangeNotifier {
   /// Paletin kenarına tüpten sıkılmış kalın bir boya damlası koyar.
   void blob(double cx, double cy, double r, Float32List col) {
     final rnd = math.Random();
-    final x0 = math.max(0, (cx - r * 1.3).floor()), x1 = math.min(w - 1, (cx + r * 1.3).ceil());
-    final y0 = math.max(0, (cy - r * 1.3).floor()), y1 = math.min(h - 1, (cy + r * 1.3).ceil());
-    final wob = List.generate(8, (_) => 0.85 + rnd.nextDouble() * 0.3);
+    const n = 12;
+    final wob = List.generate(n, (_) => 0.82 + rnd.nextDouble() * 0.3);
+    final spin = rnd.nextDouble() * math.pi * 2;
+    // tüpten sıkılan boyanın kıvrılan ucu
+    final tipX = cx + (rnd.nextDouble() - 0.5) * r * 0.5, tipY = cy - r * 0.15;
+    final ext = r * 1.3;
+    final x0 = math.max(0, (cx - ext).floor()), x1 = math.min(w - 1, (cx + ext).ceil());
+    final y0 = math.max(0, (cy - ext).floor()), y1 = math.min(h - 1, (cy + ext).ceil());
     for (var py = y0; py <= y1; py++) {
       for (var px = x0; px <= x1; px++) {
         final ddx = px - cx, ddy = py - cy;
         final ang = math.atan2(ddy, ddx);
-        final seg = ((ang + math.pi) / (2 * math.pi) * 8).floor() % 8;
-        final rr = r * wob[seg];
+        // kenar düzensizliği: komşu dilimler arasında yumuşak geçiş
+        final t = (ang + math.pi) / (2 * math.pi) * n;
+        final k0 = t.floor() % n, k1 = (k0 + 1) % n;
+        final ft = t - t.floor();
+        final sm = ft * ft * (3 - 2 * ft);
+        final rr = r * (wob[k0] + (wob[k1] - wob[k0]) * sm);
         final d = math.sqrt(ddx * ddx + ddy * ddy) / rr;
         if (d > 1) continue;
         final i = py * w + px, i3 = i * 3;
         a[i3] = col[0];
         a[i3 + 1] = col[1];
         a[i3 + 2] = col[2];
-        final dome = math.sqrt(1 - d * d) * 2.6 + math.sin(ang * 3 + d * 6) * 0.08;
-        height[i] = math.max(height[i], dome);
+        final e = 1 - d * d;
+        // yuvarlak kubbe + sarmal kıvrım + uçtaki tepe
+        var hgt = math.sqrt(e) * 2.2 + math.sin(ang * 1 + d * 11 + spin) * 0.22 * e;
+        final tx = px - tipX, ty = py - tipY;
+        hgt += math.exp(-(tx * tx + ty * ty) / (r * r * 0.06)) * 0.9;
+        if (hgt > height[i]) height[i] = hgt;
       }
     }
     _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
@@ -399,6 +415,8 @@ class PaintSurface extends ChangeNotifier {
   static const double _lx = -0.45, _ly = -0.55, _lz = 0.70;
   static final double _hx = _lx / _hn, _hy = _ly / _hn, _hz = (_lz + 1) / _hn;
   static double get _hn => math.sqrt(_lx * _lx + _ly * _ly + (_lz + 1) * (_lz + 1));
+
+  bool get _varnish => kind == SurfaceKind.wood;
 
   void _render(int x0, int y0, int x1, int y1) {
     x0 = math.max(0, x0);
@@ -435,11 +453,11 @@ class PaintSurface extends ChangeNotifier {
         // ıslak boyanın parlaması (Blinn-Phong)
         final hh = hgt[i];
         var spec = 0.0;
-        if (hh > 0.04) {
+        if (hh > 0.04 || _varnish) {
           var nh = nx * _hx + ny * _hy + nz * _hz;
           if (nh > 0.9) {
             nh = (nh - 0.9) * 10; // 0..1
-            final gloss = hh > 0.5 ? 1.0 : hh * 2;
+            final gloss = hh > 0.5 ? 1.0 : (_varnish && hh < 0.15 ? 0.35 : hh * 2);
             spec = nh * nh * nh * nh * 150 * gloss;
           }
         }

@@ -271,3 +271,36 @@ class PaletteShape extends ShapeBorder {
   @override
   ShapeBorder scale(double t) => this;
 }
+
+/// Paletin kenarına kalınlık veren ışık ve gölge.
+class PaletteBevelPainter extends CustomPainter {
+  const PaletteBevelPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = const PaletteShape().getOuterPath(Offset.zero & size);
+    final rect = Offset.zero & size;
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x66FFF3DC), Color(0x00000000), Color(0x80140B04)],
+          stops: [0, 0.5, 1],
+        ).createShader(rect),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0x55140B04),
+    );
+  }
+
+  @override
+  bool shouldRepaint(PaletteBevelPainter oldDelegate) => false;
+}

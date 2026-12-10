@@ -113,16 +113,20 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
     brush.loadPaint(c);
     final p = palette;
     if (p != null) {
-      // tüpten palete bir damla sık: paletin üst kenarı boyunca yay
-      final t = i / (tubes.length - 1);
-      final ang = math.pi * (1.08 + 0.84 * t);
-      final x = p.w / 2 + math.cos(ang) * p.w * 0.40;
-      final y = p.h * 0.56 + math.sin(ang) * p.h * 0.40;
-      p.blob(x, y, math.min(p.w, p.h) * 0.06, c);
+      _squeeze(p, i);
       p.commit();
     }
     HapticFeedback.selectionClick();
     setState(() => _lastTube = i);
+  }
+
+  /// i. tüpün boyasını paletin kenarındaki yerine sıkar.
+  void _squeeze(PaintSurface p, int i) {
+    final t = i / (tubes.length - 1);
+    final ang = math.pi * (1.10 + 0.80 * t);
+    final x = p.w * 0.53 + math.cos(ang) * p.w * 0.40;
+    final y = p.h * 0.58 + math.sin(ang) * p.h * 0.44;
+    p.blob(x, y, math.min(p.w * 0.058, p.h * 0.085), tubes[i].absorbance);
   }
 
   void _wipe() {
@@ -410,19 +414,29 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
       final pw = (c.maxWidth * dpr).round(), ph = (c.maxHeight * dpr).round();
       final p = palette;
       if (p == null || (p.w - pw).abs() > 8 || (p.h - ph).abs() > 8) {
-        palette = PaintSurface(pw, ph, kind: SurfaceKind.wood);
+        final np = PaintSurface(pw, ph, kind: SurfaceKind.wood);
+        // başlangıçta tüm renkler palette hazır dursun
+        for (var i = 0; i < tubes.length; i++) {
+          _squeeze(np, i);
+        }
+        np.commit();
+        palette = np;
       }
       return Container(
+        key: const Key('palette'),
         decoration: const ShapeDecoration(
           shape: PaletteShape(),
           shadows: [BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 8))],
         ),
         child: ClipPath(
           clipper: const ShapeBorderClipper(shape: PaletteShape()),
-          child: SurfaceView(
-            surface: palette!,
-            brush: brush,
-            onStrokeEnd: () => setState(() {}),
+          child: CustomPaint(
+            foregroundPainter: const PaletteBevelPainter(),
+            child: SurfaceView(
+              surface: palette!,
+              brush: brush,
+              onStrokeEnd: () => setState(() {}),
+            ),
           ),
         ),
       );
