@@ -44,9 +44,9 @@ class EmuPaintApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: scheme,
         scaffoldBackgroundColor: Wood.dark,
-        dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF3D2B1F)),
+        dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF3A1D0F)),
         snackBarTheme: const SnackBarThemeData(
-          backgroundColor: Color(0xFF3D2B1F),
+          backgroundColor: Color(0xFF3A1D0F),
           contentTextStyle: TextStyle(color: Wood.cream),
         ),
         pageTransitionsTheme: const PageTransitionsTheme(

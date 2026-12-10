@@ -216,7 +216,7 @@ class _StudioScreenState extends State<StudioScreen>
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: const Color(0xFF3D2B1F),
+      backgroundColor: const Color(0xFF3A1D0F),
       builder: (c) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -355,7 +355,7 @@ class _StudioScreenState extends State<StudioScreen>
               children: [
                 TextSpan(
                   text: 'Emu',
-                  style: TextStyle(color: Color(0xFFF1DCBC)),
+                  style: TextStyle(color: Color(0xFFFFFFFF)),
                 ),
                 TextSpan(
                   text: 'Paint',
@@ -501,7 +501,7 @@ class _StudioScreenState extends State<StudioScreen>
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF5B4130), Color(0xFF3D2B1F)],
+          colors: [Color(0xFF55301A), Color(0xFF3A1D0F)],
         ),
       ),
       child: Column(

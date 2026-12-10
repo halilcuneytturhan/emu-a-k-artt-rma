@@ -4,11 +4,11 @@ import '../engine/brush.dart';
 
 /// Atölyenin renkleri.
 class Wood {
-  static const dark = Color(0xFF2A1D14);
-  static const mid = Color(0xFF4A3526);
+  static const dark = Color(0xFF22100A);
+  static const mid = Color(0xFF4A2716);
   static const frame = Color(0xFF9A6634);
   static const cream = Color(0xFFF1E3CC);
-  static const accent = Color(0xFFF0A85A);
+  static const accent = Color(0xFFF3BC56);
 }
 
 /// Boya tüpü: kapak, metal gövde, renk bandı.

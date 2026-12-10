@@ -62,7 +62,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: const Color(0xFF3D2B1F),
+      backgroundColor: const Color(0xFF3A1D0F),
       builder: (c) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -128,23 +128,32 @@ class _GalleryScreenState extends State<GalleryScreen> {
       ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar.large(
+          SliverAppBar(
             backgroundColor: Wood.dark,
-            title: const Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Emu',
-                    style: TextStyle(color: Color(0xFFF1DCBC)),
+            expandedHeight: 220,
+            flexibleSpace: FlexibleSpaceBar(
+              background: DecoratedBox(
+                decoration: const BoxDecoration(
+                  gradient: RadialGradient(
+                    radius: 0.9,
+                    colors: [Color(0xFF4A1C06), Wood.dark],
                   ),
-                  TextSpan(
-                    text: 'Paint',
-                    style: TextStyle(
-                      color: Wood.accent,
-                      fontWeight: FontWeight.w800,
+                ),
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(40, 8, 40, 30),
+                    // logonun kare zemini, başlığın zeminine yumuşakça karışsın
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (r) => const RadialGradient(
+                        radius: 0.5,
+                        colors: [Colors.white, Colors.white, Colors.transparent],
+                        stops: [0, 0.7, 1],
+                      ).createShader(r),
+                      child: Image.asset('assets/brand/logo.png', fit: BoxFit.contain),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
