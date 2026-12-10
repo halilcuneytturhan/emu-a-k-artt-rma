@@ -1,0 +1,54 @@
+# ====================================================================
+# EMUPAINT — iOS App Store build (Codemagic, Mac gerekmez)
+#
+# Codemagic'te bir kez yapılacaklar:
+#   1. Add application → GitHub → halilcuneytturhan/emupaint →
+#      "codemagic.yaml" ile yapılandır.
+#   2. App Store Connect API anahtarı: diğer EMU uygulamalarıyla aynı
+#      "EmuFit ASC" entegrasyonu kullanılır (Team settings → Integrations).
+#   3. Team settings → codemagic.yaml settings → Code signing identities →
+#      iOS provisioning profiles → Fetch profiles → com.emupaint.app için
+#      App Store profili. Yoksa "Generate profile" ile oluştur.
+#   4. Workflow'u başlat: IPA TestFlight'a yüklenir.
+#
+# Build numarası Codemagic'in sayacıdır ($BUILD_NUMBER).
+# Flutter sürümü GitHub Actions ile aynı (3.50.2; pubspec Dart ^3.14.2).
+# Gizli anahtarlar bu dosyaya yazılmaz; hepsi Codemagic'te durur.
+# ====================================================================
+
+workflows:
+  ios-app-store:
+    name: iOS App Store (TestFlight)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: EmuFit ASC
+    environment:
+      flutter: 3.50.2
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.emupaint.app
+    scripts:
+      - name: Paketleri yükle
+        script: flutter pub get
+      - name: Testler
+        script: flutter test test
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles
+      - name: IPA oluştur
+        script: |
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --obfuscate \
+            --split-debug-info=build/symbols \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/symbols/**
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
