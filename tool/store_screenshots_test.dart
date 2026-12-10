@@ -224,6 +224,19 @@ void main() {
       await shot(t, '${dev.$1}_1_galeri', dev.$3);
     });
 
+    testWidgets('${dev.$1} yeni resim', (t) async {
+      t.view.physicalSize = dev.$2;
+      t.view.devicePixelRatio = dev.$3;
+      await t.pumpWidget(RepaintBoundary(
+        key: const Key('root'),
+        child: EmuPaintApp(store: DemoStore([]), home: StudioScreen(store: DemoStore([]))),
+      ));
+      await t.runAsync(() async {
+        await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
+      });
+      await shot(t, '${dev.$1}_4_yeni_resim', dev.$3);
+    });
+
     for (final k in [0, 1]) {
       testWidgets('${dev.$1} stüdyo $k', (t) async {
         t.view.physicalSize = dev.$2;

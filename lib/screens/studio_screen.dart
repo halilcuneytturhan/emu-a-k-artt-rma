@@ -205,7 +205,19 @@ class _StudioScreenState extends State<StudioScreen>
     final p = palette;
     if (p == null) return;
     p.clear();
+    // tüplerin boyaları yerinde kalsın
+    for (var i = 0; i < tubes.length; i++) {
+      _squeeze(p, i);
+    }
+    p.commit();
     HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: const Text('Palet temizlendi'),
+        action: SnackBarAction(label: 'Geri al', onPressed: p.undo),
+      ));
   }
 
   void _toast(String msg, {IconData icon = Icons.check_circle_rounded}) {
@@ -649,13 +661,13 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Paleti temizle',
-            onPressed: _clearPalette,
-            icon: const Icon(
-              Icons.cleaning_services_outlined,
-              color: Wood.cream,
-              size: 22,
+          const SizedBox(height: 10),
+          Tooltip(
+            message: 'Paleti temizle',
+            child: Semantics(
+              button: true,
+              label: 'Paleti süngerle temizle',
+              child: GestureDetector(onTap: _clearPalette, child: const Sponge()),
             ),
           ),
           Expanded(
