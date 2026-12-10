@@ -56,4 +56,20 @@ void main() {
     expect(near(s.a, after), isTrue);
     expect(s.canRedo, isFalse);
   });
+
+  test('su boyayı inceltir', () {
+    double thickness(bool wet) {
+      final s = PaintSurface(200, 60, kind: SurfaceKind.linen);
+      final b = Brush()..loadPaint(Float32List.fromList([0.3, 1.2, 2.0]));
+      if (wet) b.dip();
+      Stroke(s, b, 10, 30, 10).moveTo(190, 30);
+      var sum = 0.0;
+      for (final v in s.height) {
+        sum += v;
+      }
+      return sum;
+    }
+
+    expect(thickness(true) < thickness(false) * 0.6, isTrue);
+  });
 }

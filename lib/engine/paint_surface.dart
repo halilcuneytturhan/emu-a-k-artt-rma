@@ -293,6 +293,7 @@ class PaintSurface extends ChangeNotifier {
   ) {
     final tool = brush.tool;
     final isFinger = tool == Tool.finger;
+    final water = isFinger ? 0.0 : brush.water;
     final load = isFinger ? 0.0 : brush.load;
     final bristles = brush.bristles;
     final ext = r.ceil() + 1;
@@ -364,7 +365,8 @@ class PaintSurface extends ChangeNotifier {
             final prof = tool == Tool.flat
                 ? 1 - uu * uu * uu
                 : math.sqrt(1 - (uu > 1 ? 1 : uu));
-            final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b));
+            // su boyayı inceltir: daha az kabartı, altı görünen saydam katman
+            final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b)) * (1 - 0.75 * water);
             final remain = hh * (1 - s * (0.3 + 0.45 * le));
             nh = remain;
             if (le > 0.03 && target > nh) nh += (target - nh) * s;
@@ -396,7 +398,7 @@ class PaintSurface extends ChangeNotifier {
 
     final area = math.pi * r * r;
     if (pw > 0) {
-      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.7);
+      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.7) * (1 + water);
       if (k > 0.6) k = 0.6;
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;
@@ -405,6 +407,8 @@ class PaintSurface extends ChangeNotifier {
     }
     if (!isFinger) {
       brush.load = math.max(0.0, brush.load - depSum / (area * 400));
+      // fırçadaki su kullandıkça azalır
+      if (water > 0) brush.water = math.max(0.0, water - 0.004);
     }
     _mark(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
   }

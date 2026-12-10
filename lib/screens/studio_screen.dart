@@ -58,7 +58,9 @@ class _StudioScreenState extends State<StudioScreen>
   bool _loading = true;
   bool _saving = false;
   bool _canvasSaved = false;
-  bool _sizing = false; // boyut kaydırıcısı oynatılıyor
+  bool _sizing = false;
+  Color _waterTint = const Color(0xFFBFE3F2); // temiz su
+  int _dips = 0; // boyut kaydırıcısı oynatılıyor
   bool _ragAnim = false;
   Timer? _autosave;
   int? _lastTube;
@@ -140,6 +142,16 @@ class _StudioScreenState extends State<StudioScreen>
     final x = p.w * 0.53 + math.cos(ang) * p.w * 0.40;
     final y = p.h * 0.58 + math.sin(ang) * p.h * 0.44;
     p.blob(x, y, math.min(p.w * 0.058, p.h * 0.085), tubes[i].absorbance);
+  }
+
+  /// Fırçayı suya batır. Boyalı fırça suyu biraz boyar.
+  void _dip() {
+    brush.dip();
+    if (brush.load > 0.05) {
+      _waterTint = Color.lerp(_waterTint, _brushColor, 0.12)!;
+    }
+    HapticFeedback.lightImpact();
+    setState(() => _dips++);
   }
 
   void _picked() {
@@ -614,7 +626,8 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          WaterJar(tint: _waterTint, dips: _dips, onDip: _dip),
           IconButton(
             tooltip: 'Paleti temizle',
             onPressed: _clearPalette,

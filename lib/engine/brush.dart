@@ -12,6 +12,7 @@ class Brush {
   Tool tool = Tool.round;
   double size = 18; // ekran birimi (dp) cinsinden yarıçap
   double load = 0; // 0 = kuru, 1 = boyaya tam batırılmış
+  double water = 0; // 0 = susuz, 1 = suya yeni batırılmış: boya incelir
   final Float32List color = Float32List(3); // absorbans
   final Float32List bristles = Float32List(bristleCount);
   final _rnd = math.Random();
@@ -37,9 +38,15 @@ class Brush {
     load = 1;
   }
 
+  /// Fırçayı suya batır: boya incelir; boyasız fırça suyla boyayı yayar.
+  void dip() {
+    water = 1;
+  }
+
   /// Bezle silmek: fırça temiz ve kuru olur.
   void wipe() {
     load = 0;
+    water = 0;
     color[0] = toAbsorbance(0.95);
     color[1] = toAbsorbance(0.94);
     color[2] = toAbsorbance(0.92);

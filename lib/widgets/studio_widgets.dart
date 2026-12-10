@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../engine/brush.dart';
@@ -380,4 +382,138 @@ class PaletteBevelPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(PaletteBevelPainter oldDelegate) => false;
+}
+
+/// Su kavanozu: dokununca fırça suya batar, su dalgalanır.
+/// [tint] batırılan boyalarla yavaş yavaş bulanan suyun rengi.
+class WaterJar extends StatefulWidget {
+  const WaterJar({super.key, required this.tint, required this.dips, required this.onDip});
+  final Color tint;
+  final int dips; // her batırmada artar: dalga animasyonunu tetikler
+  final VoidCallback onDip;
+
+  @override
+  State<WaterJar> createState() => _WaterJarState();
+}
+
+class _WaterJarState extends State<WaterJar> with SingleTickerProviderStateMixin {
+  late final AnimationController _wave =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didUpdateWidget(WaterJar old) {
+    super.didUpdateWidget(old);
+    if (old.dips != widget.dips) _wave.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Su kavanozu: fırçayı suya batır',
+      child: Tooltip(
+        message: 'Suya batır',
+        child: GestureDetector(
+          onTap: widget.onDip,
+          child: AnimatedBuilder(
+            animation: _wave,
+            builder: (_, _) => CustomPaint(
+              size: const Size(58, 64),
+              painter: _JarPainter(widget.tint, _wave.isAnimating ? _wave.value : 1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _JarPainter extends CustomPainter {
+  _JarPainter(this.tint, this.t);
+  final Color tint;
+  final double t; // 0..1 dalga ilerlemesi
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final body = RRect.fromRectAndCorners(
+      Rect.fromLTWH(4, 10, w - 8, h - 12),
+      topLeft: const Radius.circular(8),
+      topRight: const Radius.circular(8),
+      bottomLeft: const Radius.circular(14),
+      bottomRight: const Radius.circular(14),
+    );
+    // gölge
+    canvas.drawRRect(
+      body.shift(const Offset(0, 3)),
+      Paint()
+        ..color = Colors.black45
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    // cam gövde
+    canvas.drawRRect(body, Paint()..color = Colors.white.withValues(alpha: 0.10));
+
+    // su: dalgalı üst yüzey
+    final amp = (1 - t) * 3.2;
+    final level = 26.0;
+    final water = Path()..moveTo(4, level);
+    for (var x = 4.0; x <= w - 4; x += 2) {
+      water.lineTo(x, level + math.sin(x * 0.35 + t * 14) * amp);
+    }
+    water
+      ..lineTo(w - 4, h - 2)
+      ..lineTo(4, h - 2)
+      ..close();
+    canvas.save();
+    canvas.clipRRect(body);
+    canvas.drawPath(
+      water,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [tint.withValues(alpha: 0.55), tint.withValues(alpha: 0.85)],
+        ).createShader(Rect.fromLTWH(0, level, w, h - level)),
+    );
+    // su yüzeyindeki parlak çizgi
+    canvas.drawLine(Offset(8, level + 1), Offset(w - 8, level + 1),
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.45)
+          ..strokeWidth = 1.2);
+    canvas.restore();
+
+    // camın kenarı ve parlaması
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = Colors.white.withValues(alpha: 0.55),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(9, 16, 5, h - 30), const Radius.circular(3)),
+      Paint()..color = Colors.white.withValues(alpha: 0.45),
+    );
+    // ağız kısmı
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(1, 5, w - 2, 9), const Radius.circular(4)),
+      Paint()..color = Colors.white.withValues(alpha: 0.22),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(1, 5, w - 2, 9), const Radius.circular(4)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = Colors.white.withValues(alpha: 0.6),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_JarPainter old) => old.tint != tint || old.t != t;
 }

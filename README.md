@@ -7,6 +7,7 @@ iOS ve Android için Flutter ile yazılmış, ahşap atölye temalı resim uygul
 - 8 tüp (6 temel renk + siyah + beyaz); tüpe dokununca palete boya sıkılır
 - Ahşap palette gerçekçi renk karıştırma (mavi + sarı = yeşil)
 - Araçlar: yuvarlak fırça, yassı fırça, boya bıçağı, parmak
+- Su kavanozu: fırçayı batırınca boya incelir, saydamlaşır ve daha kolay karışır
 - Fırça boyutu (seçerken tuvalde önizleme), bezle fırça temizleme, kalem basıncı desteği
 - Renk damlalığı: tuvalde ya da palette basılı tutunca o renk fırçaya alınır
 - Galeri: resimler (paletle birlikte) cihazda saklanır, otomatik kaydedilir, açılıp devam edilir, kopyalanır, silinir
