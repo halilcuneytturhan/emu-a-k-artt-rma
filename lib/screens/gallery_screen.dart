@@ -130,11 +130,11 @@ class _GalleryScreenState extends State<GalleryScreen> {
         slivers: [
           SliverAppBar(
             backgroundColor: Wood.dark,
-            expandedHeight: 220,
+            expandedHeight: 130,
             flexibleSpace: FlexibleSpaceBar(
               background: SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(40, 20, 40, 24),
+                  padding: const EdgeInsets.fromLTRB(40, 14, 40, 14),
                   child: Image.asset(
                     'assets/brand/wordmark.png',
                     fit: BoxFit.contain,

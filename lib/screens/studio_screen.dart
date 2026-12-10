@@ -370,14 +370,18 @@ class _StudioScreenState extends State<StudioScreen>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Image.asset('assets/brand/mark.png', height: 30, filterQuality: FilterQuality.medium),
+                Image.asset(
+                  'assets/brand/mark.png',
+                  height: 30,
+                  filterQuality: FilterQuality.medium,
+                ),
                 const SizedBox(width: 6),
                 const Padding(
                   padding: EdgeInsets.only(bottom: 1),
                   child: Text(
                     'Paint',
                     style: TextStyle(
-                      fontSize: 19,
+                      fontSize: 16,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
                       height: 1,
@@ -588,21 +592,40 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ],
           ),
-          child: ClipPath(
-            clipper: const ShapeBorderClipper(shape: PaletteShape()),
-            child: CustomPaint(
-              foregroundPainter: const PaletteBevelPainter(),
-              child: SurfaceView(
-                surface: palette!,
-                brush: brush,
-                onPick: _picked,
-                onStrokeStart: () => palette!.dirty = true,
-                onStrokeEnd: () {
-                  _scheduleSave();
-                  setState(() {});
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: ClipPath(
+                  clipper: const ShapeBorderClipper(shape: PaletteShape()),
+                  child: CustomPaint(
+                    foregroundPainter: const PaletteBevelPainter(),
+                    child: SurfaceView(
+                      surface: palette!,
+                      brush: brush,
+                      onPick: _picked,
+                      onStrokeStart: () => palette!.dirty = true,
+                      onStrokeEnd: () {
+                        _scheduleSave();
+                        setState(() {});
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              // paletin sağ altında duran su kabı
+              Builder(
+                builder: (_) {
+                  final d = math.min(c.maxWidth * 0.30, c.maxHeight * 0.36);
+                  return Positioned(
+                    left: c.maxWidth * 0.78 - d / 2,
+                    top: c.maxHeight * 0.70 - d / 2,
+                    width: d,
+                    height: d,
+                    child: WaterCup(tint: _waterTint, dips: _dips, onDip: _dip),
+                  );
                 },
               ),
-            ),
+            ],
           ),
         );
       },
@@ -626,8 +649,6 @@ class _StudioScreenState extends State<StudioScreen>
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          WaterJar(tint: _waterTint, dips: _dips, onDip: _dip),
           IconButton(
             tooltip: 'Paleti temizle',
             onPressed: _clearPalette,
@@ -702,7 +723,10 @@ class _StudioScreenState extends State<StudioScreen>
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white.withValues(alpha: 0.10), Colors.black.withValues(alpha: 0.30)],
+              colors: [
+                Colors.white.withValues(alpha: 0.10),
+                Colors.black.withValues(alpha: 0.30),
+              ],
             ),
             border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
           ),
@@ -756,7 +780,9 @@ class _StudioScreenState extends State<StudioScreen>
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   height: 1.1,
-                                  fontWeight: brush.tool == t ? FontWeight.w600 : FontWeight.w500,
+                                  fontWeight: brush.tool == t
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
                                   color: brush.tool == t
                                       ? Colors.white
                                       : const Color(0xFFD9CFC5),
@@ -775,5 +801,4 @@ class _StudioScreenState extends State<StudioScreen>
       ),
     );
   }
-
 }

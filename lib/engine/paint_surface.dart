@@ -366,7 +366,10 @@ class PaintSurface extends ChangeNotifier {
                 ? 1 - uu * uu * uu
                 : math.sqrt(1 - (uu > 1 ? 1 : uu));
             // su boyayı inceltir: daha az kabartı, altı görünen saydam katman
-            final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b)) * (1 - 0.75 * water);
+            final target =
+                le *
+                (0.35 + 1.15 * prof * (0.55 + 0.45 * b)) *
+                (1 - 0.75 * water);
             final remain = hh * (1 - s * (0.3 + 0.45 * le));
             nh = remain;
             if (le > 0.03 && target > nh) nh += (target - nh) * s;
@@ -398,7 +401,12 @@ class PaintSurface extends ChangeNotifier {
 
     final area = math.pi * r * r;
     if (pw > 0) {
-      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.7) * (1 + water);
+      var k =
+          (pw / area) *
+          0.6 *
+          (isFinger ? 1.4 : 1.0) *
+          (1 - load * 0.7) *
+          (1 + water);
       if (k > 0.6) k = 0.6;
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;

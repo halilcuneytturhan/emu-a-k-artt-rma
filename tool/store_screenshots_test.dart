@@ -118,12 +118,11 @@ void paintScene(PaintSurface s, int kind) {
 void paintPaletteMixes(PaintSurface p) {
   final b = Brush();
   final mixes = [
-    [0x9DB0E0, 0.33, 0.44],
-    [0x4559A8, 0.55, 0.42],
-    [0xEDE0B8, 0.76, 0.48],
-    [0x2B3448, 0.36, 0.66],
-    [0xE8CDA0, 0.58, 0.68],
-    [0xC9553A, 0.78, 0.72],
+    [0x9DB0E0, 0.31, 0.42],
+    [0x4559A8, 0.51, 0.40],
+    [0xEDE0B8, 0.71, 0.42],
+    [0x2B3448, 0.33, 0.64],
+    [0xC9553A, 0.53, 0.66],
   ];
   for (final m in mixes) {
     b.loadPaint(col(m[0] as int));
