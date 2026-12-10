@@ -485,7 +485,12 @@ class PaintSurface extends ChangeNotifier {
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;
       col[2] += (p2 / pw - col[2]) * k;
-      if (!isFinger) brush.load = math.min(1.0, brush.load + pw / area * 0.05);
+      // Boyalı ya da ıslak fırça tuvalden boya toplar. Bezle silinmiş kuru
+      // fırça toplamaz: yoksa birkaç vuruşta yeniden dolup boyamaya devam
+      // eder (bez çalışmıyor gibi görünür).
+      if (!isFinger && (brush.load >= 0.03 || water > 0)) {
+        brush.load = math.min(1.0, brush.load + pw / area * 0.05);
+      }
     }
     if (!isFinger) {
       brush.load = math.max(0.0, brush.load - depSum / (area * 400));
