@@ -1,1 +1,1 @@
-# emu-a-k-artt-rma
+# EmuPaint
