@@ -122,13 +122,14 @@ class _TubePainter extends CustomPainter {
 
 /// Kendi çizdiğimiz alet simgeleri.
 class ToolIcon extends StatelessWidget {
-  const ToolIcon(this.tool, {super.key, required this.color});
+  const ToolIcon(this.tool, {super.key, required this.color, this.size = 30});
   final Tool tool;
   final Color color;
+  final double size;
 
   @override
   Widget build(BuildContext context) =>
-      CustomPaint(size: const Size(30, 30), painter: _ToolPainter(tool, color));
+      CustomPaint(size: Size(size, size), painter: _ToolPainter(tool, color));
 }
 
 class _ToolPainter extends CustomPainter {

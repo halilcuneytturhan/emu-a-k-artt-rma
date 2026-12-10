@@ -38,4 +38,4 @@ Simge koddan üretilir: `flutter test tool/make_icon_test.dart` ve ardından
 `flutter test tool/store_screenshots_test.dart` → `store_assets/screenshots/`
 
 ## Yazı tipi
-Inter (SIL Open Font License 1.1) – `assets/fonts/LICENSE-Inter.txt`
+Sistem yazı tipi: iPhone/iPad'de San Francisco, Android'de Roboto.

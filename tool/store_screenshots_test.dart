@@ -162,21 +162,22 @@ class DemoStore extends ArtworkStore {
   Future<void> savePalette(String id, PaintSurface p) async {}
 }
 
+/// Uygulama sistem yazı tipini kullanır (iOS: San Francisco, Android: Roboto).
+/// San Francisco yalnızca Apple cihazlarda bulunduğu için burada Android
+/// görünümüyle (Roboto) çekilir; iOS'a özgü görüntüler simülatörde alınmalı.
 Future<void> loadFonts() async {
-  final inter = FontLoader('Inter');
-  for (final f in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-    inter.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Inter-$f.otf').readAsBytesSync())));
-  }
-  await inter.load();
-  // Material simgeleri Flutter SDK'nın içinden
   var dir = File(Platform.resolvedExecutable).parent;
   while (!Directory('${dir.path}/material_fonts').existsSync() && dir.parent.path != dir.path) {
     dir = dir.parent;
   }
-  final icons = FontLoader('MaterialIcons')
-    ..addFont(Future.value(
-        ByteData.sublistView(File('${dir.path}/material_fonts/MaterialIcons-Regular.otf').readAsBytesSync())));
-  await icons.load();
+  final fonts = '${dir.path}/material_fonts';
+  ByteData read(String f) => ByteData.sublistView(File('$fonts/$f').readAsBytesSync());
+  final roboto = FontLoader('Roboto');
+  for (final f in ['Regular', 'Medium', 'Bold', 'Black']) {
+    roboto.addFont(Future.value(read('Roboto-$f.ttf')));
+  }
+  await roboto.load();
+  await (FontLoader('MaterialIcons')..addFont(Future.value(read('MaterialIcons-Regular.otf')))).load();
 }
 
 Future<void> shot(WidgetTester t, String name, double pr) async {

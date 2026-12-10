@@ -684,15 +684,21 @@ class _StudioScreenState extends State<StudioScreen>
       Tool.knife: 'Boya bıçağı',
       Tool.finger: 'Parmak',
     };
+    const shortNames = {
+      Tool.round: 'Yuvarlak',
+      Tool.flat: 'Yassı',
+      Tool.knife: 'Bıçak',
+      Tool.finger: 'Parmak',
+    };
     return ClipRRect(
-      borderRadius: BorderRadius.circular(40),
+      borderRadius: BorderRadius.circular(30),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          height: 72,
-          padding: const EdgeInsets.all(7),
+          height: 56,
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(40),
+            borderRadius: BorderRadius.circular(30),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -721,7 +727,7 @@ class _StudioScreenState extends State<StudioScreen>
                           curve: Curves.easeOutCubic,
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(32),
+                            borderRadius: BorderRadius.circular(24),
                             color: brush.tool == t
                                 ? Colors.white.withValues(alpha: 0.16)
                                 : Colors.transparent,
@@ -732,15 +738,31 @@ class _StudioScreenState extends State<StudioScreen>
                             ),
                           ),
                           alignment: Alignment.center,
-                          child: AnimatedScale(
-                            scale: brush.tool == t ? 1.1 : 1,
-                            duration: const Duration(milliseconds: 220),
-                            child: ToolIcon(
-                              t,
-                              color: brush.tool == t
-                                  ? Colors.white
-                                  : const Color(0xFFD9CFC5),
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ToolIcon(
+                                t,
+                                size: 22,
+                                color: brush.tool == t
+                                    ? Colors.white
+                                    : const Color(0xFFD9CFC5),
+                              ),
+                              const SizedBox(height: 2),
+                              // yazı tipi: iPhone'da Apple'ın, Android'de Android'in sistem yazı tipi
+                              Text(
+                                shortNames[t]!,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  height: 1.1,
+                                  fontWeight: brush.tool == t ? FontWeight.w600 : FontWeight.w500,
+                                  color: brush.tool == t
+                                      ? Colors.white
+                                      : const Color(0xFFD9CFC5),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),

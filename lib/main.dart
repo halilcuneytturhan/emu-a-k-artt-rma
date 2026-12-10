@@ -45,7 +45,6 @@ class EmuPaintApp extends StatelessWidget {
       title: 'EmuPaint',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        fontFamily: 'Inter',
         colorScheme: scheme,
         scaffoldBackgroundColor: Wood.dark,
         dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF3A1D0F)),
