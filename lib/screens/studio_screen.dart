@@ -400,7 +400,10 @@ class _StudioScreenState extends State<StudioScreen>
                                 child: SizedBox(
                                   width: _focus
                                       ? 132
-                                      : math.min(420, c.maxWidth * 0.42),
+                                      : math.min(
+                                          c.maxWidth >= 1000 ? 500 : 420,
+                                          c.maxWidth * 0.42,
+                                        ),
                                   child: _focus
                                       ? _strip(vertical: true)
                                       : _studio(),
@@ -423,7 +426,13 @@ class _StudioScreenState extends State<StudioScreen>
                         child: _focus
                             ? _strip()
                             : SizedBox(
-                                height: c.maxHeight * 0.55,
+                                // tablette tuvale daha çok yer
+                                height:
+                                    c.maxHeight *
+                                    (MediaQuery.sizeOf(context).shortestSide >=
+                                            600
+                                        ? 0.47
+                                        : 0.55),
                                 child: _studio(),
                               ),
                       ),
@@ -727,6 +736,7 @@ class _StudioScreenState extends State<StudioScreen>
 
   Widget _studioBody({required bool compact}) {
     return Container(
+      alignment: Alignment.topCenter,
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       decoration: const BoxDecoration(
@@ -737,56 +747,59 @@ class _StudioScreenState extends State<StudioScreen>
           colors: [Color(0xFF55301A), Color(0xFF3A1D0F)],
         ),
       ),
-      child: Column(
-        children: [
-          _Handle(onDown: () => _setFocus(true), down: true),
-          Row(
-            key: _kTubes,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var i = 0; i < tubes.length; i++)
-                PaintTube(
-                  color: tubes[i].color,
-                  name: tubes[i].name,
-                  selected: _lastTube == i,
-                  onTap: () => _pickTube(i),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
+          children: [
+            _Handle(onDown: () => _setFocus(true), down: true),
+            Row(
+              key: _kTubes,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: KeyedSubtree(key: _kPalette, child: _palette()),
-                ),
-                const SizedBox(width: 10),
-                KeyedSubtree(
-                  key: _kSide,
-                  child: _side(compact: compact),
-                ),
+                for (var i = 0; i < tubes.length; i++)
+                  PaintTube(
+                    color: tubes[i].color,
+                    name: tubes[i].name,
+                    selected: _lastTube == i,
+                    onTap: () => _pickTube(i),
+                  ),
               ],
             ),
-          ),
-          // alçak ekranda (telefon yatay) boyut kaydırıcısı yatay durur
-          if (compact)
-            Row(
-              children: [
-                const Icon(Icons.circle, size: 8, color: Wood.cream),
-                Expanded(
-                  child: SizedBox(
-                    height: 32,
-                    child: _sizeSlider(vertical: false),
-                  ),
-                ),
-                const Icon(Icons.circle, size: 18, color: Wood.cream),
-              ],
-            )
-          else
             const SizedBox(height: 10),
-          KeyedSubtree(key: _kTools, child: _tools()),
-        ],
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: KeyedSubtree(key: _kPalette, child: _palette()),
+                  ),
+                  const SizedBox(width: 10),
+                  KeyedSubtree(
+                    key: _kSide,
+                    child: _side(compact: compact),
+                  ),
+                ],
+              ),
+            ),
+            // alçak ekranda (telefon yatay) boyut kaydırıcısı yatay durur
+            if (compact)
+              Row(
+                children: [
+                  const Icon(Icons.circle, size: 8, color: Wood.cream),
+                  Expanded(
+                    child: SizedBox(
+                      height: 32,
+                      child: _sizeSlider(vertical: false),
+                    ),
+                  ),
+                  const Icon(Icons.circle, size: 18, color: Wood.cream),
+                ],
+              )
+            else
+              const SizedBox(height: 10),
+            KeyedSubtree(key: _kTools, child: _tools()),
+          ],
+        ),
       ),
     );
   }
@@ -923,9 +936,13 @@ class _StudioScreenState extends State<StudioScreen>
   Widget _palette() {
     return LayoutBuilder(
       builder: (context, c) {
-        if (c.maxWidth < 40 || c.maxHeight < 40) return const SizedBox();
+        // palet çok uzun/dar olmasın (tablet): oranı 0.9–1.7 arasında tut
+        var bw = c.maxWidth, bh = c.maxHeight;
+        if (bh > bw / 0.9) bh = bw / 0.9;
+        if (bw > bh * 1.7) bw = bh * 1.7;
+        if (bw < 40 || bh < 40) return const SizedBox();
         final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
-        final pw = (c.maxWidth * dpr).round(), ph = (c.maxHeight * dpr).round();
+        final pw = (bw * dpr).round(), ph = (bh * dpr).round();
         final p = palette;
         if (p == null || (p.w - pw).abs() > 8 || (p.h - ph).abs() > 8) {
           final np = PaintSurface(pw, ph, kind: SurfaceKind.wood);
@@ -940,53 +957,63 @@ class _StudioScreenState extends State<StudioScreen>
             widget.store.loadPalette(id, np);
           }
         }
-        return Container(
-          key: const Key('palette'),
-          decoration: const ShapeDecoration(
-            shape: PaletteShape(),
-            shadows: [
-              BoxShadow(
-                color: Colors.black54,
-                blurRadius: 16,
-                offset: Offset(0, 8),
+        return Center(
+          child: SizedBox(
+            width: bw,
+            height: bh,
+            child: Container(
+              key: const Key('palette'),
+              decoration: const ShapeDecoration(
+                shape: PaletteShape(),
+                shadows: [
+                  BoxShadow(
+                    color: Colors.black54,
+                    blurRadius: 16,
+                    offset: Offset(0, 8),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: ClipPath(
-                  clipper: const ShapeBorderClipper(shape: PaletteShape()),
-                  child: CustomPaint(
-                    foregroundPainter: const PaletteBevelPainter(),
-                    child: SurfaceView(
-                      surface: palette!,
-                      brush: brush,
-                      onPick: _picked,
-                      onStrokeStart: () => palette!.dirty = true,
-                      onStrokeEnd: () {
-                        _remember();
-                        _scheduleSave();
-                        setState(() {});
-                      },
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipPath(
+                      clipper: const ShapeBorderClipper(shape: PaletteShape()),
+                      child: CustomPaint(
+                        foregroundPainter: const PaletteBevelPainter(),
+                        child: SurfaceView(
+                          surface: palette!,
+                          brush: brush,
+                          onPick: _picked,
+                          onStrokeStart: () => palette!.dirty = true,
+                          onStrokeEnd: () {
+                            _remember();
+                            _scheduleSave();
+                            setState(() {});
+                          },
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  // paletin sağ altında duran su kabı
+                  Builder(
+                    builder: (_) {
+                      final d = math.min(bw * 0.30, bh * 0.36);
+                      return Positioned(
+                        left: bw * 0.78 - d / 2,
+                        top: bh * 0.70 - d / 2,
+                        width: d,
+                        height: d,
+                        child: WaterCup(
+                          tint: _waterTint,
+                          dips: _dips,
+                          onDip: _dip,
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
-              // paletin sağ altında duran su kabı
-              Builder(
-                builder: (_) {
-                  final d = math.min(c.maxWidth * 0.30, c.maxHeight * 0.36);
-                  return Positioned(
-                    left: c.maxWidth * 0.78 - d / 2,
-                    top: c.maxHeight * 0.70 - d / 2,
-                    width: d,
-                    height: d,
-                    child: WaterCup(tint: _waterTint, dips: _dips, onDip: _dip),
-                  );
-                },
-              ),
-            ],
+            ),
           ),
         );
       },

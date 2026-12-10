@@ -207,6 +207,27 @@ void main() {
     }
   });
 
+  for (final v in [
+    ('ipad_9_dikey', const Size(2064, 2752), 2.0, CanvasFormat.portrait),
+    ('ipad_mini_dikey', const Size(1488, 2266), 2.0, CanvasFormat.portrait),
+  ]) {
+    testWidgets(v.$1, (t) async {
+      t.view.physicalSize = v.$2;
+      t.view.devicePixelRatio = v.$3;
+      await t.pumpWidget(RepaintBoundary(
+        key: const Key('root'),
+        child: EmuPaintApp(
+          store: DemoStore([]),
+          home: StudioScreen(store: DemoStore([]), artworkId: '1', format: v.$4),
+        ),
+      ));
+      await t.runAsync(() async {
+        await precacheImage(const AssetImage('assets/brand/mark.png'), t.element(find.byType(Scaffold)));
+      });
+      await shot(t, v.$1, v.$3);
+    });
+  }
+
   testWidgets('iphone yatay', (t) async {
     t.view.physicalSize = const Size(2868, 1320);
     t.view.devicePixelRatio = 3.0;
