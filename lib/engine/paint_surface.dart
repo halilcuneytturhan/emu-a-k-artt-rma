@@ -327,7 +327,7 @@ class PaintSurface extends ChangeNotifier {
             final uu = u * u;
             final prof = tool == Tool.flat ? 1 - uu * uu * uu : math.sqrt(1 - (uu > 1 ? 1 : uu));
             final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b));
-            final remain = hh * (1 - s * (0.3 + 0.55 * le));
+            final remain = hh * (1 - s * (0.3 + 0.45 * le));
             nh = remain;
             if (le > 0.03 && target > nh) nh += (target - nh) * s;
             // yeni boya, kalan boyayla miktarı oranında karışır
@@ -358,7 +358,7 @@ class PaintSurface extends ChangeNotifier {
 
     final area = math.pi * r * r;
     if (pw > 0) {
-      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.85);
+      var k = (pw / area) * 0.6 * (isFinger ? 1.4 : 1.0) * (1 - load * 0.7);
       if (k > 0.6) k = 0.6;
       col[0] += (p0 / pw - col[0]) * k;
       col[1] += (p1 / pw - col[1]) * k;
