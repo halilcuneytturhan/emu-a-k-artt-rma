@@ -372,7 +372,7 @@ class _StudioScreenState extends State<StudioScreen>
               children: [
                 Image.asset(
                   'assets/brand/mark.png',
-                  height: 30,
+                  height: 24,
                   filterQuality: FilterQuality.medium,
                 ),
                 const SizedBox(width: 6),
