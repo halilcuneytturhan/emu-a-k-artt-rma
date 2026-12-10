@@ -14,11 +14,15 @@ void main() {
   if (shortest < 600) {
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Wood.dark,
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
   runApp(EmuPaintApp(store: ArtworkStore()));
 }
 
@@ -45,10 +49,12 @@ class EmuPaintApp extends StatelessWidget {
           backgroundColor: Color(0xFF3D2B1F),
           contentTextStyle: TextStyle(color: Wood.cream),
         ),
-        pageTransitionsTheme: const PageTransitionsTheme(builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-        }),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
       ),
       home: GalleryScreen(store: store),
     );

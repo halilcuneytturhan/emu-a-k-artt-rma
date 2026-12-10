@@ -35,17 +35,23 @@ class _GalleryScreenState extends State<GalleryScreen> {
   }
 
   Future<void> _open([String? id]) async {
-    await Navigator.of(context).push(PageRouteBuilder(
-      transitionDuration: const Duration(milliseconds: 320),
-      pageBuilder: (_, _, _) => StudioScreen(store: widget.store, artworkId: id),
-      transitionsBuilder: (_, anim, _, child) => FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.96, end: 1.0).animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
-          child: child,
+    await Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, _, _) =>
+            StudioScreen(store: widget.store, artworkId: id),
+        transitionsBuilder: (_, anim, _, child) => FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween(
+              begin: 0.96,
+              end: 1.0,
+            ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOut)),
+            child: child,
+          ),
         ),
       ),
-    ));
+    );
     // çıkışta kaydedilen resmi gör
     imageCache.clear();
     _refresh();
@@ -58,19 +64,28 @@ class _GalleryScreenState extends State<GalleryScreen> {
       showDragHandle: true,
       backgroundColor: const Color(0xFF3D2B1F),
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.copy_rounded),
-            title: const Text('Kopyasını oluştur'),
-            onTap: () => Navigator.pop(c, 'dup'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF8A80)),
-            title: const Text('Sil', style: TextStyle(color: Color(0xFFFF8A80))),
-            onTap: () => Navigator.pop(c, 'del'),
-          ),
-          const SizedBox(height: 8),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy_rounded),
+              title: const Text('Kopyasını oluştur'),
+              onTap: () => Navigator.pop(c, 'dup'),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: Color(0xFFFF8A80),
+              ),
+              title: const Text(
+                'Sil',
+                style: TextStyle(color: Color(0xFFFF8A80)),
+              ),
+              onTap: () => Navigator.pop(c, 'del'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
     if (!mounted) return;
@@ -83,8 +98,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
           title: const Text('Resmi sil'),
           content: const Text('Bu resim kalıcı olarak silinecek.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sil')),
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Vazgeç'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Sil'),
+            ),
           ],
         ),
       );
@@ -100,26 +121,47 @@ class _GalleryScreenState extends State<GalleryScreen> {
         backgroundColor: Wood.accent,
         foregroundColor: Wood.dark,
         icon: const Icon(Icons.brush_rounded),
-        label: const Text('Yeni resim', style: TextStyle(fontWeight: FontWeight.w700)),
+        label: const Text(
+          'Yeni resim',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: CustomScrollView(
         slivers: [
           SliverAppBar.large(
             backgroundColor: Wood.dark,
-            title: const Text.rich(TextSpan(children: [
-              TextSpan(text: 'Emu', style: TextStyle(color: Color(0xFFF1DCBC))),
-              TextSpan(text: 'Paint', style: TextStyle(color: Wood.accent, fontWeight: FontWeight.w800)),
-            ])),
+            title: const Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Emu',
+                    style: TextStyle(color: Color(0xFFF1DCBC)),
+                  ),
+                  TextSpan(
+                    text: 'Paint',
+                    style: TextStyle(
+                      color: Wood.accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           FutureBuilder<List<Artwork>>(
             future: _items,
             builder: (context, snap) {
               final items = snap.data;
               if (items == null) {
-                return const SliverFillRemaining(child: Center(child: CircularProgressIndicator()));
+                return const SliverFillRemaining(
+                  child: Center(child: CircularProgressIndicator()),
+                );
               }
               if (items.isEmpty) {
-                return SliverFillRemaining(hasScrollBody: false, child: _empty());
+                return SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _empty(),
+                );
               }
               return SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
@@ -146,60 +188,100 @@ class _GalleryScreenState extends State<GalleryScreen> {
   Widget _empty() {
     return Padding(
       padding: const EdgeInsets.all(40),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Container(
-          width: 120,
-          height: 90,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF2EEE4),
-            border: Border.all(color: Wood.frame, width: 8),
-            borderRadius: BorderRadius.circular(4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 120,
+            height: 90,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF2EEE4),
+              border: Border.all(color: Wood.frame, width: 8),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Icon(
+              Icons.palette_outlined,
+              size: 40,
+              color: Wood.frame,
+            ),
           ),
-          child: const Icon(Icons.palette_outlined, size: 40, color: Wood.frame),
-        ),
-        const SizedBox(height: 24),
-        const Text('Tuvalin seni bekliyor',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Wood.cream)),
-        const SizedBox(height: 8),
-        const Text(
-          'Tüpten boya al, palette karıştır ve fırçayla tuvale sür.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Color(0xFFBFA98C)),
-        ),
-      ]),
+          const SizedBox(height: 24),
+          const Text(
+            'Tuvalin seni bekliyor',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Wood.cream,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Tüpten boya al, palette karıştır ve fırçayla tuvale sür.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFFBFA98C)),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _tile(Artwork a) {
     final d = a.modified;
-    final date = '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+    final date =
+        '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
     return GestureDetector(
       onTap: () => _open(a.id),
       onLongPress: () => _options(a),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        AspectRatio(
-          aspectRatio: 4 / 3,
-          child: Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)]),
-              borderRadius: BorderRadius.circular(4),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 12, offset: Offset(0, 6))],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 4 / 3,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
+                ),
+                borderRadius: BorderRadius.circular(4),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black54,
+                    blurRadius: 12,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Image.file(
+                a.thumb,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
             ),
-            child: Image.file(a.thumb, fit: BoxFit.cover, gaplessPlayback: true),
           ),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: Text(date, style: const TextStyle(color: Color(0xFFBFA98C), fontSize: 13)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  date,
+                  style: const TextStyle(
+                    color: Color(0xFFBFA98C),
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              InkResponse(
+                onTap: () => _options(a),
+                child: const Icon(
+                  Icons.more_horiz_rounded,
+                  color: Color(0xFFBFA98C),
+                ),
+              ),
+            ],
           ),
-          InkResponse(
-            onTap: () => _options(a),
-            child: const Icon(Icons.more_horiz_rounded, color: Color(0xFFBFA98C)),
-          ),
-        ]),
-      ]),
+        ],
+      ),
     );
   }
 }

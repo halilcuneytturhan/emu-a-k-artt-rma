@@ -81,7 +81,15 @@ class Stroke {
     final step = math.max(1.0, r * 0.18);
     var t = step - _rem;
     while (t <= dist) {
-      surface.dab(_lx + mx * t / dist, _ly + my * t / dist, _dx, _dy, brush, r, _col);
+      surface.dab(
+        _lx + mx * t / dist,
+        _ly + my * t / dist,
+        _dx,
+        _dy,
+        brush,
+        r,
+        _col,
+      );
       t += step;
     }
     _rem = dist - (t - step);

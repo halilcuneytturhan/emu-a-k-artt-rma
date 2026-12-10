@@ -4,6 +4,7 @@ import 'dart:io' show gzip;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+
 import 'dart:typed_data';
 
 import 'brush.dart';
@@ -53,10 +54,30 @@ class PaintSurface extends ChangeNotifier {
   late Float32List height; // boya kalınlığı (kabartma)
   late Float32List tex; // keten / ahşap dokusu
   late Uint8List rgba;
-  ui.Image? image;
+
+  /// Ekranda gösterilen görüntü, karolara bölünmüş halde: bir vuruşta
+  /// sadece değişen karolar yeniden oluşturulur.
+  static const int tile = 128;
+  late final int tilesX = (w + tile - 1) ~/ tile,
+      tilesY = (h + tile - 1) ~/ tile;
+  late final List<ui.Image?> tiles = List.filled(tilesX * tilesY, null);
+  final Set<int> _dirtyTiles = {};
+  final Set<int> _decodingTiles = {};
+  bool _notifyScheduled = false;
+
+  /// Karonun yüzeydeki dikdörtgeni.
+  ui.Rect tileRect(int t) {
+    final tx = t % tilesX, ty = t ~/ tilesX;
+    final x0 = tx * tile, y0 = ty * tile;
+    return ui.Rect.fromLTWH(
+      x0.toDouble(),
+      y0.toDouble(),
+      (math.min(w, x0 + tile) - x0).toDouble(),
+      (math.min(h, y0 + tile) - y0).toDouble(),
+    );
+  }
 
   int _dx0 = 1 << 30, _dy0 = 1 << 30, _dx1 = -1, _dy1 = -1;
-  bool _decoding = false, _pending = false;
   // Geçmiş, bellek için 16 bit'e sıkıştırılarak tutulur.
   final List<(Uint16List, Uint16List)> _undo = [];
   final List<(Uint16List, Uint16List)> _redo = [];
@@ -101,10 +122,16 @@ class PaintSurface extends ChangeNotifier {
           // cilalı ceviz: yıllık halkalar + ince lifler
           final warp = math.sin(x * 0.011) * 9 + math.sin(x * 0.037 + 1.3) * 3;
           final ring = math.sin((y + warp) * 0.11) * 0.5 + 0.5;
-          final ring2 = math.pow(math.sin((y + warp * 1.4) * 0.043 + 2) * 0.5 + 0.5, 6).toDouble();
+          final ring2 = math
+              .pow(math.sin((y + warp * 1.4) * 0.043 + 2) * 0.5 + 0.5, 6)
+              .toDouble();
           final fiber = math.sin(y * 1.3 + math.sin(x * 0.05) * 2) * 0.5 + 0.5;
           tex[i] = ring * 0.012 + fiber * 0.008;
-          final d = ring * 0.05 + ring2 * 0.10 + fiber * 0.025 + rnd.nextDouble() * 0.012;
+          final d =
+              ring * 0.05 +
+              ring2 * 0.10 +
+              fiber * 0.025 +
+              rnd.nextDouble() * 0.012;
           r = 0.80 - d;
           g = 0.60 - d * 1.05;
           b = 0.40 - d * 1.0;
@@ -255,15 +282,24 @@ class PaintSurface extends ChangeNotifier {
 
   /// Tek bir fırça izi. (dx,dy): hareket yönü (birim vektör).
   /// [col]: fırçadaki renk (güncellenir), parmak için ayrı taşıyıcı renk.
-  void dab(double x, double y, double dx, double dy, Brush brush, double r,
-      Float32List col) {
+  void dab(
+    double x,
+    double y,
+    double dx,
+    double dy,
+    Brush brush,
+    double r,
+    Float32List col,
+  ) {
     final tool = brush.tool;
     final isFinger = tool == Tool.finger;
     final load = isFinger ? 0.0 : brush.load;
     final bristles = brush.bristles;
     final ext = r.ceil() + 1;
-    final x0 = math.max(0, (x - ext).floor()), x1 = math.min(w - 1, (x + ext).ceil());
-    final y0 = math.max(0, (y - ext).floor()), y1 = math.min(h - 1, (y + ext).ceil());
+    final x0 = math.max(0, (x - ext).floor()),
+        x1 = math.min(w - 1, (x + ext).ceil());
+    final y0 = math.max(0, (y - ext).floor()),
+        y1 = math.min(h - 1, (y + ext).ceil());
     if (x0 > x1 || y0 > y1) return;
 
     final c0 = col[0], c1 = col[1], c2 = col[2];
@@ -325,7 +361,9 @@ class PaintSurface extends ChangeNotifier {
             depSum += s * le * 0.9;
             // fırça izi: kenarlara doğru alçalan, kıllarla oluklu bir boya şeridi
             final uu = u * u;
-            final prof = tool == Tool.flat ? 1 - uu * uu * uu : math.sqrt(1 - (uu > 1 ? 1 : uu));
+            final prof = tool == Tool.flat
+                ? 1 - uu * uu * uu
+                : math.sqrt(1 - (uu > 1 ? 1 : uu));
             final target = le * (0.35 + 1.15 * prof * (0.55 + 0.45 * b));
             final remain = hh * (1 - s * (0.3 + 0.45 * le));
             nh = remain;
@@ -381,8 +419,10 @@ class PaintSurface extends ChangeNotifier {
     dirty = true;
     final tipX = cx + (rnd.nextDouble() - 0.5) * r * 0.5, tipY = cy - r * 0.15;
     final ext = r * 1.3;
-    final x0 = math.max(0, (cx - ext).floor()), x1 = math.min(w - 1, (cx + ext).ceil());
-    final y0 = math.max(0, (cy - ext).floor()), y1 = math.min(h - 1, (cy + ext).ceil());
+    final x0 = math.max(0, (cx - ext).floor()),
+        x1 = math.min(w - 1, (cx + ext).ceil());
+    final y0 = math.max(0, (cy - ext).floor()),
+        y1 = math.min(h - 1, (cy + ext).ceil());
     for (var py = y0; py <= y1; py++) {
       for (var px = x0; px <= x1; px++) {
         final ddx = px - cx, ddy = py - cy;
@@ -401,7 +441,8 @@ class PaintSurface extends ChangeNotifier {
         a[i3 + 2] = col[2];
         final e = 1 - d * d;
         // yuvarlak kubbe + sarmal kıvrım + uçtaki tepe
-        var hgt = math.sqrt(e) * 2.2 + math.sin(ang * 1 + d * 11 + spin) * 0.22 * e;
+        var hgt =
+            math.sqrt(e) * 2.2 + math.sin(ang * 1 + d * 11 + spin) * 0.22 * e;
         final tx = px - tipX, ty = py - tipY;
         hgt += math.exp(-(tx * tx + ty * ty) / (r * r * 0.06)) * 0.9;
         if (hgt > height[i]) height[i] = hgt;
@@ -415,7 +456,8 @@ class PaintSurface extends ChangeNotifier {
   // Işık sol üstten gelir. Normal: Sobel ile yumuşatılmış eğim.
   static const double _lx = -0.45, _ly = -0.55, _lz = 0.70;
   static final double _hx = _lx / _hn, _hy = _ly / _hn, _hz = (_lz + 1) / _hn;
-  static double get _hn => math.sqrt(_lx * _lx + _ly * _ly + (_lz + 1) * (_lz + 1));
+  static double get _hn =>
+      math.sqrt(_lx * _lx + _ly * _ly + (_lz + 1) * (_lz + 1));
 
   bool get _varnish => kind == SurfaceKind.wood;
 
@@ -458,7 +500,9 @@ class PaintSurface extends ChangeNotifier {
           var nh = nx * _hx + ny * _hy + nz * _hz;
           if (nh > 0.9) {
             nh = (nh - 0.9) * 10; // 0..1
-            final gloss = hh > 0.5 ? 1.0 : (_varnish && hh < 0.15 ? 0.35 : hh * 2);
+            final gloss = hh > 0.5
+                ? 1.0
+                : (_varnish && hh < 0.15 ? 0.35 : hh * 2);
             spec = nh * nh * nh * nh * 150 * gloss;
           }
         }
@@ -487,23 +531,49 @@ class PaintSurface extends ChangeNotifier {
   /// Değişen bölgeyi piksele çevirir ve ekrandaki görüntüyü yeniler.
   void commit() {
     if (_dx1 >= _dx0) {
-      _render(_dx0, _dy0, _dx1, _dy1);
+      final x0 = math.max(0, _dx0), y0 = math.max(0, _dy0);
+      final x1 = math.min(w - 1, _dx1), y1 = math.min(h - 1, _dy1);
+      _render(x0, y0, x1, y1);
+      for (var ty = y0 ~/ tile; ty <= y1 ~/ tile; ty++) {
+        for (var tx = x0 ~/ tile; tx <= x1 ~/ tile; tx++) {
+          _dirtyTiles.add(ty * tilesX + tx);
+        }
+      }
       _dx0 = _dy0 = 1 << 30;
       _dx1 = _dy1 = -1;
     }
-    if (_decoding) {
-      _pending = true;
-      return;
+    for (final t in _dirtyTiles.toList()) {
+      if (_decodingTiles.contains(t)) continue; // bitince yeniden denenir
+      _dirtyTiles.remove(t);
+      _decodeTile(t);
     }
-    _decoding = true;
-    ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, (img) {
-      image?.dispose();
-      image = img;
-      _decoding = false;
-      notifyListeners();
-      if (_pending) {
-        _pending = false;
-        commit();
+  }
+
+  void _decodeTile(int t) {
+    final r = tileRect(t);
+    final tw = r.width.toInt(), th = r.height.toInt();
+    final x0 = r.left.toInt(), y0 = r.top.toInt();
+    final buf = Uint8List(tw * th * 4);
+    for (var y = 0; y < th; y++) {
+      final src = ((y0 + y) * w + x0) * 4;
+      buf.setRange(y * tw * 4, (y + 1) * tw * 4, rgba, src);
+    }
+    _decodingTiles.add(t);
+    ui.decodeImageFromPixels(buf, tw, th, ui.PixelFormat.rgba8888, (img) {
+      tiles[t]?.dispose();
+      tiles[t] = img;
+      _decodingTiles.remove(t);
+      if (_dirtyTiles.contains(t)) {
+        _dirtyTiles.remove(t);
+        _decodeTile(t);
+      }
+      // aynı karede biten karolar için tek bir yeniden çizim
+      if (!_notifyScheduled) {
+        _notifyScheduled = true;
+        scheduleMicrotask(() {
+          _notifyScheduled = false;
+          notifyListeners();
+        });
       }
     });
   }
@@ -519,7 +589,13 @@ class PaintSurface extends ChangeNotifier {
   Future<ui.Image> toImage() {
     _render(0, 0, w - 1, h - 1);
     final c = Completer<ui.Image>();
-    ui.decodeImageFromPixels(Uint8List.fromList(rgba), w, h, ui.PixelFormat.rgba8888, c.complete);
+    ui.decodeImageFromPixels(
+      Uint8List.fromList(rgba),
+      w,
+      h,
+      ui.PixelFormat.rgba8888,
+      c.complete,
+    );
     return c.future;
   }
 }

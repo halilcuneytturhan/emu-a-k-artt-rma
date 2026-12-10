@@ -21,10 +21,10 @@ class TubeColor {
   final Color color;
 
   Float32List get absorbance => Float32List.fromList([
-        toAbsorbance(color.r),
-        toAbsorbance(color.g),
-        toAbsorbance(color.b),
-      ]);
+    toAbsorbance(color.r),
+    toAbsorbance(color.g),
+    toAbsorbance(color.b),
+  ]);
 }
 
 /// 6 temel renk + siyah + beyaz. Diğer her şey palette karıştırılır.
@@ -48,7 +48,8 @@ class StudioScreen extends StatefulWidget {
   State<StudioScreen> createState() => _StudioScreenState();
 }
 
-class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver {
+class _StudioScreenState extends State<StudioScreen>
+    with WidgetsBindingObserver {
   final brush = Brush()..wipe();
   final canvasSurface = PaintSurface(1024, 768, kind: SurfaceKind.linen);
   PaintSurface? palette;
@@ -56,6 +57,7 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   bool _loading = true;
   bool _saving = false;
   bool _canvasSaved = false;
+  bool _sizing = false; // boyut kaydırıcısı oynatılıyor
   bool _ragAnim = false;
   Timer? _autosave;
   int? _lastTube;
@@ -83,7 +85,9 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) _saveNow();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive)
+      _saveNow();
   }
 
   Future<void> _saveNow() async {
@@ -110,11 +114,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   }
 
   Color get _brushColor => Color.fromARGB(
-        255,
-        (math.exp(-brush.color[0]) * 255).round(),
-        (math.exp(-brush.color[1]) * 255).round(),
-        (math.exp(-brush.color[2]) * 255).round(),
-      );
+    255,
+    (math.exp(-brush.color[0]) * 255).round(),
+    (math.exp(-brush.color[1]) * 255).round(),
+    (math.exp(-brush.color[2]) * 255).round(),
+  );
 
   void _pickTube(int i) {
     final c = tubes[i].absorbance;
@@ -137,6 +141,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
     p.blob(x, y, math.min(p.w * 0.058, p.h * 0.085), tubes[i].absorbance);
   }
 
+  void _picked() {
+    HapticFeedback.mediumImpact();
+    setState(() => _lastTube = null);
+  }
+
   void _wipe() {
     brush.wipe();
     HapticFeedback.lightImpact();
@@ -153,8 +162,14 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
         title: Text(title),
         content: Text(body),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ok)),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(ok),
+          ),
         ],
       ),
     );
@@ -162,7 +177,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   }
 
   Future<void> _clearCanvas() async {
-    if (await _confirm('Tuvali temizle', 'Tüm boya silinsin mi? Geri al ile dönebilirsin.', 'Temizle')) {
+    if (await _confirm(
+      'Tuvali temizle',
+      'Tüm boya silinsin mi? Geri al ile dönebilirsin.',
+      'Temizle',
+    )) {
       canvasSurface.clear();
       _scheduleSave();
       setState(() {});
@@ -179,10 +198,18 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   void _toast(String msg, {IconData icon = Icons.check_circle_rounded}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Row(children: [Icon(icon, color: Wood.accent), const SizedBox(width: 10), Text(msg)]),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Row(
+            children: [
+              Icon(icon, color: Wood.accent),
+              const SizedBox(width: 10),
+              Text(msg),
+            ],
+          ),
+        ),
+      );
   }
 
   Future<void> _exportSheet() async {
@@ -191,32 +218,40 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
       showDragHandle: true,
       backgroundColor: const Color(0xFF3D2B1F),
       builder: (c) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Fotoğraflara kaydet'),
-            onTap: () => Navigator.pop(c, 'gallery'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.ios_share_rounded),
-            title: const Text('Paylaş'),
-            onTap: () => Navigator.pop(c, 'share'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.layers_clear_outlined),
-            title: const Text('Tuvali temizle'),
-            onTap: () => Navigator.pop(c, 'clear'),
-          ),
-          const SizedBox(height: 8),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Fotoğraflara kaydet'),
+              onTap: () => Navigator.pop(c, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.ios_share_rounded),
+              title: const Text('Paylaş'),
+              onTap: () => Navigator.pop(c, 'share'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.layers_clear_outlined),
+              title: const Text('Tuvali temizle'),
+              onTap: () => Navigator.pop(c, 'clear'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
     if (!mounted || choice == null) return;
     switch (choice) {
       case 'gallery':
         try {
-          if (!await Gal.hasPermission(toAlbum: true)) await Gal.requestPermission(toAlbum: true);
-          await Gal.putImageBytes(await canvasSurface.toPng(), album: 'EmuPaint', name: 'emupaint_$id');
+          if (!await Gal.hasPermission(toAlbum: true))
+            await Gal.requestPermission(toAlbum: true);
+          await Gal.putImageBytes(
+            await canvasSurface.toPng(),
+            album: 'EmuPaint',
+            name: 'emupaint_$id',
+          );
           _toast('Fotoğraflara kaydedildi');
         } on GalException catch (e) {
           _toast('Kaydedilemedi: ${e.type.message}', icon: Icons.error_outline);
@@ -228,11 +263,15 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
         await f.writeAsBytes(png);
         if (!mounted) return;
         final box = context.findRenderObject() as RenderBox?;
-        await SharePlus.instance.share(ShareParams(
-          files: [XFile(f.path)],
-          text: 'EmuPaint ile yaptım',
-          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
-        ));
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(f.path)],
+            text: 'EmuPaint ile yaptım',
+            sharePositionOrigin: box == null
+                ? null
+                : box.localToGlobal(Offset.zero) & box.size,
+          ),
+        );
       case 'clear':
         await _clearCanvas();
     }
@@ -246,21 +285,36 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
       onPopInvokedWithResult: (didPop, _) => _saveNow(),
       child: Scaffold(
         body: SafeArea(
-          child: LayoutBuilder(builder: (context, c) {
-            final wide = c.maxWidth > c.maxHeight * 1.05 && c.maxWidth >= 700;
-            if (wide) {
-              return Column(children: [
-                _topBar(),
-                Expanded(
-                  child: Row(children: [
-                    Expanded(child: Center(child: _easel())),
-                    SizedBox(width: math.min(420, c.maxWidth * 0.4), child: _studio()),
-                  ]),
-                ),
-              ]);
-            }
-            return Column(children: [_topBar(), _easel(), Expanded(child: _studio())]);
-          }),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final wide = c.maxWidth > c.maxHeight * 1.05 && c.maxWidth >= 700;
+              if (wide) {
+                return Column(
+                  children: [
+                    _topBar(),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Expanded(child: Center(child: _easel())),
+                          SizedBox(
+                            width: math.min(420, c.maxWidth * 0.4),
+                            child: _studio(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  _topBar(),
+                  _easel(),
+                  Expanded(child: _studio()),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -268,20 +322,22 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
 
   Widget _topBar() {
     Widget btn(IconData icon, String tip, VoidCallback? onTap) => Padding(
-          padding: const EdgeInsets.only(left: 6),
-          child: IconButton.filled(
-            tooltip: tip,
-            onPressed: onTap,
-            style: IconButton.styleFrom(
-              backgroundColor: Wood.cream,
-              foregroundColor: Wood.mid,
-              disabledBackgroundColor: Wood.cream.withValues(alpha: 0.25),
-              disabledForegroundColor: Wood.mid,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            icon: Icon(icon, size: 22),
+      padding: const EdgeInsets.only(left: 6),
+      child: IconButton.filled(
+        tooltip: tip,
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          backgroundColor: Wood.cream,
+          foregroundColor: Wood.mid,
+          disabledBackgroundColor: Wood.cream.withValues(alpha: 0.25),
+          disabledForegroundColor: Wood.mid,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
-        );
+        ),
+        icon: Icon(icon, size: 22),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
       child: Row(
@@ -289,30 +345,52 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
           IconButton(
             tooltip: 'Galeri',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Wood.cream),
+            icon: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: Wood.cream,
+            ),
           ),
           const Text.rich(
-            TextSpan(children: [
-              TextSpan(text: 'Emu', style: TextStyle(color: Color(0xFFF1DCBC))),
-              TextSpan(text: 'Paint', style: TextStyle(color: Wood.accent, fontWeight: FontWeight.w700)),
-            ]),
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'Emu',
+                  style: TextStyle(color: Color(0xFFF1DCBC)),
+                ),
+                TextSpan(
+                  text: 'Paint',
+                  style: TextStyle(
+                    color: Wood.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
             style: TextStyle(fontSize: 20),
           ),
           const Spacer(),
-          btn(Icons.undo_rounded, 'Geri al', canvasSurface.canUndo
-              ? () {
-                  canvasSurface.undo();
-                  _scheduleSave();
-                  setState(() {});
-                }
-              : null),
-          btn(Icons.redo_rounded, 'İleri al', canvasSurface.canRedo
-              ? () {
-                  canvasSurface.redo();
-                  _scheduleSave();
-                  setState(() {});
-                }
-              : null),
+          btn(
+            Icons.undo_rounded,
+            'Geri al',
+            canvasSurface.canUndo
+                ? () {
+                    canvasSurface.undo();
+                    _scheduleSave();
+                    setState(() {});
+                  }
+                : null,
+          ),
+          btn(
+            Icons.redo_rounded,
+            'İleri al',
+            canvasSurface.canRedo
+                ? () {
+                    canvasSurface.redo();
+                    _scheduleSave();
+                    setState(() {});
+                  }
+                : null,
+          ),
           btn(Icons.ios_share_rounded, 'Dışa aktar', _exportSheet),
         ],
       ),
@@ -334,24 +412,67 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
                 end: Alignment.bottomCenter,
                 colors: [Color(0xFFA8743F), Color(0xFF8A5A2C)],
               ),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 20, offset: Offset(0, 8))],
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black54,
+                  blurRadius: 20,
+                  offset: Offset(0, 8),
+                ),
+              ],
             ),
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: _loading
                   ? const ColoredBox(
                       color: Color(0xFFF2EEE4),
-                      child: Center(child: CircularProgressIndicator(color: Wood.accent)),
+                      child: Center(
+                        child: CircularProgressIndicator(color: Wood.accent),
+                      ),
                     )
-                  : SurfaceView(
-                      surface: canvasSurface,
-                      brush: brush,
-                      zoomable: true,
-                      onStrokeStart: canvasSurface.pushUndo,
-                      onStrokeEnd: () {
-                        _scheduleSave();
-                        setState(() {});
-                      },
+                  : Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        SurfaceView(
+                          surface: canvasSurface,
+                          brush: brush,
+                          zoomable: true,
+                          onPick: _picked,
+                          onStrokeStart: canvasSurface.pushUndo,
+                          onStrokeEnd: () {
+                            _scheduleSave();
+                            setState(() {});
+                          },
+                        ),
+                        // boyut seçilirken fırçanın gerçek izini göster
+                        IgnorePointer(
+                          child: Center(
+                            child: AnimatedOpacity(
+                              opacity: _sizing ? 1 : 0,
+                              duration: const Duration(milliseconds: 150),
+                              child: Container(
+                                width: brush.size * 2,
+                                height: brush.size * 2,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _brushColor.withValues(
+                                    alpha: brush.load > 0.02 ? 0.55 : 0,
+                                  ),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Colors.black38,
+                                      blurRadius: 6,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ),
@@ -416,47 +537,56 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
   }
 
   Widget _palette() {
-    return LayoutBuilder(builder: (context, c) {
-      if (c.maxWidth < 40 || c.maxHeight < 40) return const SizedBox();
-      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
-      final pw = (c.maxWidth * dpr).round(), ph = (c.maxHeight * dpr).round();
-      final p = palette;
-      if (p == null || (p.w - pw).abs() > 8 || (p.h - ph).abs() > 8) {
-        final np = PaintSurface(pw, ph, kind: SurfaceKind.wood);
-        // başlangıçta tüm renkler palette hazır dursun
-        for (var i = 0; i < tubes.length; i++) {
-          _squeeze(np, i);
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth < 40 || c.maxHeight < 40) return const SizedBox();
+        final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.0);
+        final pw = (c.maxWidth * dpr).round(), ph = (c.maxHeight * dpr).round();
+        final p = palette;
+        if (p == null || (p.w - pw).abs() > 8 || (p.h - ph).abs() > 8) {
+          final np = PaintSurface(pw, ph, kind: SurfaceKind.wood);
+          // başlangıçta tüm renkler palette hazır dursun
+          for (var i = 0; i < tubes.length; i++) {
+            _squeeze(np, i);
+          }
+          np.commit();
+          np.dirty = false;
+          palette = np;
+          if (widget.artworkId != null) {
+            widget.store.loadPalette(id, np);
+          }
         }
-        np.commit();
-        np.dirty = false;
-        palette = np;
-        if (widget.artworkId != null) {
-          widget.store.loadPalette(id, np);
-        }
-      }
-      return Container(
-        key: const Key('palette'),
-        decoration: const ShapeDecoration(
-          shape: PaletteShape(),
-          shadows: [BoxShadow(color: Colors.black54, blurRadius: 16, offset: Offset(0, 8))],
-        ),
-        child: ClipPath(
-          clipper: const ShapeBorderClipper(shape: PaletteShape()),
-          child: CustomPaint(
-            foregroundPainter: const PaletteBevelPainter(),
-            child: SurfaceView(
-              surface: palette!,
-              brush: brush,
-              onStrokeStart: () => palette!.dirty = true,
-              onStrokeEnd: () {
-                _scheduleSave();
-                setState(() {});
-              },
+        return Container(
+          key: const Key('palette'),
+          decoration: const ShapeDecoration(
+            shape: PaletteShape(),
+            shadows: [
+              BoxShadow(
+                color: Colors.black54,
+                blurRadius: 16,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: ClipPath(
+            clipper: const ShapeBorderClipper(shape: PaletteShape()),
+            child: CustomPaint(
+              foregroundPainter: const PaletteBevelPainter(),
+              child: SurfaceView(
+                surface: palette!,
+                brush: brush,
+                onPick: _picked,
+                onStrokeStart: () => palette!.dirty = true,
+                onStrokeEnd: () {
+                  _scheduleSave();
+                  setState(() {});
+                },
+              ),
             ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 
   Widget _side() {
@@ -480,7 +610,11 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
           IconButton(
             tooltip: 'Paleti temizle',
             onPressed: _clearPalette,
-            icon: const Icon(Icons.cleaning_services_outlined, color: Wood.cream, size: 22),
+            icon: const Icon(
+              Icons.cleaning_services_outlined,
+              color: Wood.cream,
+              size: 22,
+            ),
           ),
           Expanded(
             child: RotatedBox(
@@ -497,6 +631,8 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
                   min: 3,
                   max: 50,
                   value: brush.size,
+                  onChangeStart: (_) => setState(() => _sizing = true),
+                  onChangeEnd: (_) => setState(() => _sizing = false),
                   onChanged: (v) => setState(() => brush.size = v),
                 ),
               ),
@@ -504,8 +640,15 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
           ),
           // fırça boyayı aldıkça/harcadıkça anlık güncellenir
           ListenableBuilder(
-            listenable: Listenable.merge([canvasSurface, if (palette != null) palette!]),
-            builder: (_, _) => BrushPreview(color: _brushColor, load: brush.load, size: brush.size),
+            listenable: Listenable.merge([
+              canvasSurface,
+              if (palette != null) palette!,
+            ]),
+            builder: (_, _) => BrushPreview(
+              color: _brushColor,
+              load: brush.load,
+              size: brush.size,
+            ),
           ),
         ],
       ),
@@ -521,7 +664,10 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
     };
     return Container(
       padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(
+        color: Colors.black26,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Row(
         children: [
           for (final t in Tool.values)
@@ -545,13 +691,25 @@ class _StudioScreenState extends State<StudioScreen> with WidgetsBindingObserver
                     ),
                     child: Column(
                       children: [
-                        ToolIcon(t, color: brush.tool == t ? Wood.mid : const Color(0xFFE9D8BF)),
+                        ToolIcon(
+                          t,
+                          color: brush.tool == t
+                              ? Wood.mid
+                              : const Color(0xFFE9D8BF),
+                        ),
                         const SizedBox(height: 2),
-                        Text(names[t]!,
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: brush.tool == t ? FontWeight.w600 : FontWeight.w400,
-                                color: brush.tool == t ? Wood.mid : const Color(0xFFE9D8BF))),
+                        Text(
+                          names[t]!,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: brush.tool == t
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: brush.tool == t
+                                ? Wood.mid
+                                : const Color(0xFFE9D8BF),
+                          ),
+                        ),
                       ],
                     ),
                   ),
