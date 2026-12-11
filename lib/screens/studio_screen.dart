@@ -276,6 +276,10 @@ class _StudioScreenState extends State<StudioScreen>
         SnackBar(
           behavior: SnackBarBehavior.floating,
           content: const Text('Palet temizlendi'),
+          // Eylemli bildirimler Flutter'da varsayılan olarak kapanmaz;
+          // araç çubuğunu kapatmasın diye birkaç saniyede kendisi gider.
+          persist: false,
+          duration: const Duration(seconds: 4),
           action: SnackBarAction(label: 'Geri al', onPressed: p.undo),
         ),
       );
